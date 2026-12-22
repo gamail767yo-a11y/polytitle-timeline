@@ -21,6 +21,17 @@ The observed editor is above; see the [mobile Arabic screenshot](proof/arabic-na
 
 **Scope:** one short animated title, JSON timing export only (not MP4/GIF or a Remotion renderer). It uses local system fonts. Tested in a pinned Chromium browser; Safari and cross-browser font pixel parity are not verified.
 
+## Install a locally packed CLI (Node.js 22+)
+
+In the source checkout, run `npm ci`, then `npm pack`. This builds the CLI and writes `polytitle-timeline-0.2.0.tgz`. In a **different npm project**, run:
+
+```sh
+npm install /absolute/path/to/polytitle-timeline-0.2.0.tgz
+npx --no-install polytitle-timeline --version
+```
+
+Try `npx --no-install polytitle-timeline validate node_modules/polytitle-timeline/examples/polylight.json`. The standalone offline editor is also included at `node_modules/polytitle-timeline/dist/index.html`; the live editor above needs no installation. These steps do not rely on a public npm release.
+
 ## Try it from source
 
 Use [Node.js](https://nodejs.org/) 22 or later with npm:

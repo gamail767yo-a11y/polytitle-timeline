@@ -16,7 +16,8 @@
     "test": "npm run build && node --test dist/tests/*.test.js",
     "test:browser": "node --test dist/tests/*.integration.js",
     "browser:install": "playwright install --only-shell chromium",
-    "demo": "node dist/src/cli.js validate examples/polylight.json"
+    "demo": "node dist/src/cli.js validate examples/polylight.json",
+    "prepack": "npm run build"
   },
   "dependencies": {
     "react": "19.2.4",
@@ -29,5 +30,24 @@
     "esbuild": "0.27.2",
     "playwright": "1.66.1",
     "typescript": "5.9.3"
-  }
+  },
+  "files": [
+    "dist/src",
+    "dist/index.html",
+    "examples/polylight.json",
+    "examples/README.md"
+  ],
+  "keywords": [
+    "typography",
+    "timeline",
+    "i18n"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gamail767yo-a11y/polytitle-timeline.git"
+  },
+  "bugs": {
+    "url": "https://github.com/gamail767yo-a11y/polytitle-timeline/issues"
+  },
+  "homepage": "https://github.com/gamail767yo-a11y/polytitle-timeline#readme"
 }
