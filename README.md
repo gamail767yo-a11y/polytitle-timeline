@@ -1,16 +1,33 @@
 # Polytitle Timeline
 
-**Preview several versions of an animated title on one timeline.**
+**Preview several versions of an animated title on one timeline.** A local React/TypeScript workbench for English, Russian, Japanese and Arabic motion typography: compare tracks on one clock, tune manual grouping and export timing JSON.
 
-Polytitle Timeline is a local TypeScript and React workbench for a single animated title. You can compare text tracks side by side at the same point in time, while deciding which parts move together. The bundled PolyLight scene has four original tracks: English, Russian, Japanese and Arabic. It is designed for title cards and short typographic beats, not for editing an entire film.
+[Offline editor file](proof/editor.html) · [Example timeline](proof/polylight-timeline.json) · [Verification](VERIFICATION.md) · [MIT License](LICENSE)
 
-For a ready-to-open version in a release archive, open **proof/editor.html**. It works offline without installing Node.
+![Polytitle Timeline's actual editor with four writing systems and edited Japanese text](proof/edited-japanese.png)
+
+### Why it helps
+
+| Problem in the bundled Japanese/Arabic example | Observed Polytitle result |
+| --- | --- |
+| Whitespace-only grouping has one Japanese token, without any artistic cut points. | Four explicit groups without adding spaces; unaffected cuts survive a supported edit. |
+| Animating separately wrapped Arabic characters can interfere with joining. | One intact browser-shaped RTL run, with logical editing segments retained in the JSON. |
+
+The observed editor is above; see the [mobile Arabic screenshot](proof/arabic-native-run.png), [edited output](proof/edited-japanese-timeline.json) and [independent comparison](docs/comparison.md). This comparison is a synthetic fixture, not a benchmark against another film editor.
+
+**Try without installation:** download the [standalone editor HTML](https://github.com/gamail767yo-a11y/polytitle-timeline/raw/refs/heads/main/proof/editor.html), save it and open the downloaded file in a browser. It works offline after download; no Node, account, or API key needed.
+
+**Scope:** one short animated title, JSON timing export only (not MP4/GIF or a Remotion renderer). It uses local system fonts. Tested in a pinned Chromium browser; Safari and cross-browser font pixel parity are not verified.
 
 ## Try it from source
 
 Use [Node.js](https://nodejs.org/) 22 or later with npm:
 
+From a new source checkout:
+
 ```sh
+git clone https://github.com/gamail767yo-a11y/polytitle-timeline.git
+cd polytitle-timeline
 npm ci
 npm run build
 ```
@@ -94,5 +111,7 @@ and font sets are not covered by that check.
 A [December 18 Cinetic report](https://github.com/Leonxlnx/cinetic/issues/25) described a grouping path that assumed whitespace-delimited words, making it difficult to animate chunks of a title without inserting separators. [A December 21 report](https://github.com/Leonxlnx/cinetic/issues/40) documented overlapping text after spaces with a particular font and outline-extraction path on macOS. These are reports about Cinetic, not issues that Polytitle Timeline fixes or claims to reproduce.
 
 [Cinetic](https://github.com/Leonxlnx/cinetic) addresses a wider workflow, from writing and arranging motion to finishing a film. Polytitle Timeline is scoped to previewing and handing off one title. It is not a replacement for Cinetic or a production editor.
+
+Contributions and small reproductions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). For release/source archive checks, see [docs/releasing.md](docs/releasing.md).
 
 [MIT License](LICENSE).
