@@ -1,0 +1,17 @@
+{
+  "browser": "161.0.8219.4",
+  "results": [
+    {
+      "width": 1200,
+      "httpRequests": 0,
+      "pageErrors": 0,
+      "overflow": false
+    },
+    {
+      "width": 390,
+      "httpRequests": 0,
+      "pageErrors": 0,
+      "overflow": false
+    }
+  ]
+}
