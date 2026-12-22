@@ -2,7 +2,7 @@
 
 **Preview several versions of an animated title on one timeline.** A local React/TypeScript workbench for English, Russian, Japanese and Arabic motion typography: compare tracks on one clock, tune manual grouping and export timing JSON.
 
-[Offline editor file](proof/editor.html) · [Example timeline](proof/polylight-timeline.json) · [Verification](VERIFICATION.md) · [MIT License](LICENSE)
+[**Try the live editor — no installation**](https://gamail767yo-a11y.github.io/polytitle-timeline/) · [Offline editor file](proof/editor.html) · [Example timeline](proof/polylight-timeline.json) · [Verification](VERIFICATION.md) · [MIT License](LICENSE)
 
 ![Polytitle Timeline's actual editor with four writing systems and edited Japanese text](proof/edited-japanese.png)
 
