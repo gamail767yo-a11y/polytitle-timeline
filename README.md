@@ -8,6 +8,8 @@
 
 ![Polytitle Timeline's actual editor with four writing systems and edited Japanese text](proof/edited-japanese.png)
 
+[Worked example: Four animation beats without inserting spaces](docs/field-note.md)
+
 ### Why it helps
 
 | Problem in the bundled Japanese/Arabic example | Observed Polytitle result |
