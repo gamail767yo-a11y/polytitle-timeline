@@ -1,5 +1,5 @@
 import { parseScene } from './scene.js';
-import { frameFor } from './timing.js';
+import { frameFor, playbackFrame } from './timing.js';
 import { displayPlan,displayAt,type DisplayPolicy } from './display.js';
 import type { Scene, Segment } from './types.js';
 
@@ -38,7 +38,7 @@ export function sampleSceneFrame(scene: Scene, timeMs: number) {
   return {
     time_ms,
     tracks: scene.tracks.map((track) => {
-      const frame=frameFor(track,time_ms);
+      const frame=playbackFrame(track,time_ms);
       return {id:track.id,...frame,...displayAt(track,frame)};
     }),
   };

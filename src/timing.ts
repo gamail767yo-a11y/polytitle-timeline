@@ -1,5 +1,5 @@
 import { hasVisibleText, segmentTrack } from "./segment.js";
-import type { AnimationSpec, Track, TrackFrame } from "./types.js";
+import type { AnimationSpec, Segment, Track, TrackFrame } from "./types.js";
 
 // Keep right-to-left and contextual scripts in one text node. This does not
 // supply fonts, change translation, or assert what a shaping engine will render.
@@ -24,15 +24,41 @@ function fraction(ms: number, start: number, end: number): number {
   return (ms - start) / (end - start);
 }
 
+// Hold only the last segmentation for each live playback track. Track objects and
+// manual cuts are editable, and callers may mutate returned frame segments.
+type Partition = Pick<Track, "text" | "locale" | "mode"> & { cuts?: number[]; parts: Segment[] };
+const playback = new WeakMap<Track, Partition>();
+
+function playbackSegments(track: Track): Segment[] {
+  const {text, locale, mode, group_breaks: cuts} = track;
+  const old = playback.get(track);
+  if (old && old.text === text && old.locale === locale && old.mode === mode &&
+      old.cuts?.length === cuts?.length && (!old.cuts || old.cuts.every((n,i) => n === cuts![i]))) {
+    return old.parts.map(s => ({...s}));
+  }
+  const parts = segmentTrack(track);
+  playback.set(track, {text, locale, mode, cuts: cuts?.slice(), parts: parts.map(s => ({...s}))});
+  return parts;
+}
+
+// Only repeated frame sampling uses the cache. One-shot validation/export does not.
+export function playbackFrame(track: Track, ms: number): TrackFrame {
+  return frame(track, ms, playbackSegments);
+}
+
 /** Sample linear animation at a millisecond position. end_ms is the hard common
  * deadline; stagger shifts animated units while keeping their durations equal.
  * Non-animated units remain static. Shaped text deliberately ignores staggering.
  */
 export function frameFor(track: Track, ms: number): TrackFrame {
+  return frame(track, ms, segmentTrack);
+}
+
+function frame(track: Track, ms: number, partition: (track: Track) => Segment[]): TrackFrame {
   if (!Number.isFinite(ms)) throw new RangeError("Frame time must be finite.");
   const { animation } = track;
   validateAnimation(animation);
-  const segments = segmentTrack(track);
+  const segments = partition(track);
   const shaped_as_unit = shapeAsUnit(track);
   const animatedCount = segments.reduce((count, segment) => count + Number(segment.animate), 0);
   const duration = animation.end_ms - animation.start_ms;
