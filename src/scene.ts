@@ -1,8 +1,9 @@
+import { SUPPORTED_LOCALES } from './types.js';
 import { frameFor } from './timing.js';
 import type { AnimationSpec, Locale, Scene, SegmentMode, Track } from './types.js';
 
 export const LIMITS = { tracks: 8, textUnits: 320, graphemes: 80, durationMs: 20_000, fps: 60 } as const;
-const locales = new Set<Locale>(['ru', 'en', 'ja', 'ar']);
+const locales = new Set<Locale>(SUPPORTED_LOCALES);
 const modes = new Set<SegmentMode>(['word', 'grapheme', 'group']);
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
