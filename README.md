@@ -25,10 +25,10 @@ The observed editor is above; see the [mobile Arabic screenshot](proof/arabic-na
 
 ## Install a locally packed CLI (Node.js 22+)
 
-In the source checkout, run `npm ci`, then `npm pack`. This builds the CLI and writes `polytitle-timeline-0.2.0.tgz`. In a **different npm project**, run:
+In the source checkout, run `npm ci`, then `npm pack`. This builds the CLI and writes `polytitle-timeline-0.3.0.tgz`. In a **different npm project**, run:
 
 ```sh
-npm install /absolute/path/to/polytitle-timeline-0.2.0.tgz
+npm install /absolute/path/to/polytitle-timeline-0.3.0.tgz
 npx --no-install polytitle-timeline --version
 ```
 
