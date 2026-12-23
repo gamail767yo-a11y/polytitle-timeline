@@ -1,7 +1,7 @@
-import type { Segment, Track } from "./types.js";
+import { SUPPORTED_LOCALES, type Segment, type Track } from "./types.js";
 
 const VISIBLE = /[^\p{White_Space}\p{Default_Ignorable_Code_Point}]/u;
-const supportedLocales = new Set<string>(["ru", "en", "ja", "ar"]);
+const supportedLocales = new Set<string>(SUPPORTED_LOCALES);
 const cache = new Map<string, Intl.Segmenter>();
 
 function segmenter(locale: Track["locale"], granularity: "word" | "grapheme"): Intl.Segmenter {

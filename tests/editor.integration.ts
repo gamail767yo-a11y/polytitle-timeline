@@ -1,4 +1,6 @@
 import test from 'node:test';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import assert from 'node:assert/strict';
 import { chromium, type Browser, type Page } from 'playwright';
 import { fileURLToPath } from 'node:url';
@@ -174,3 +176,28 @@ test('consumer-ready Arabic export and browser preview use the same intact displ
  assert.equal(track.render_units[0].text,await page.locator('[data-track="ar-title"] [data-native-run]').textContent());
 }));
 
+
+test('exported timeline drives a standalone browser frame without breaking CJK groups or Arabic joining',()=>onPage(async page=>{
+  const fixture = new URL('../../examples/handoff/scene.json',import.meta.url);
+  await page.getByLabel('Import JSON',{exact:true}).setInputFiles(fileURLToPath(fixture));
+  await page.getByRole('button',{name:'Select Traditional Chinese track'}).waitFor();
+  const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:/export timeline json/i}).click()]);
+  const file=await download.path();
+  await page.getByLabel('Import JSON',{exact:true}).setInputFiles(file);
+  assert.equal(await page.locator('[data-track="harbour-zh"] [data-testid="track-title"]').textContent(),'夜色退去港口甦醒');
+  const consumer=fileURLToPath(new URL('../../examples/handoff/render-frame.mjs',import.meta.url));
+  for (const frame of [0,12,23]) {
+    const html=await promisify(execFile)(process.execPath,[consumer,file,String(frame)]);
+    await page.setContent(html.stdout);
+    const groups=(id:string)=>page.locator('#'+id+' > span').allTextContents();
+    assert.deepEqual(await groups('harbour-zh'),['夜色退去','港口甦醒']);
+    assert.deepEqual(await groups('harbour-ja'),['夜の','港に','光が戻る']);
+    const ar=page.locator('#harbour-ar');
+    assert.equal(await ar.getAttribute('dir'),'rtl');
+    assert.equal(await ar.getAttribute('lang'),'ar');
+    assert.deepEqual(await ar.evaluate(el=>[el.children.length,el.firstElementChild?.childNodes.length,
+      el.firstElementChild?.firstChild?.nodeType,el.textContent]),[1,1,3,'يَعودُ النُّورُ إلى الميناء']);
+    const opacity=Number(await ar.locator('span').evaluate(el=>getComputedStyle(el).opacity));
+    assert.ok(frame===0 ? opacity===0 : frame===23 ? opacity===1 : opacity>0 && opacity<1);
+  }
+}));
