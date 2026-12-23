@@ -8,7 +8,7 @@ import type { Scene } from './types.js';
 
 export const MAX_SCENE_BYTES = 128 * 1024;
 const HELP = [
-  'Polytitle Timeline 0.2.0',
+  'Polytitle Timeline 0.3.0',
   'Usage: polytitle-timeline validate <scene.json>',
   '       polytitle-timeline export <scene.json> --out <new-file.json>',
   'Export writes timeline data, not rendered video. Exit status: 0 success, 2 error.',
@@ -77,7 +77,7 @@ export async function main(args: string[]): Promise<number> {
   const opts = parseCliArgs(args);
   if (!opts) { process.stderr.write('Invalid arguments. Use --help.\n'); return 2; }
   if (opts.kind === 'help') { process.stdout.write(HELP); return 0; }
-  if (opts.kind === 'version') { process.stdout.write('0.2.0\n'); return 0; }
+  if (opts.kind === 'version') { process.stdout.write('0.3.0\n'); return 0; }
   if (!('input' in opts)) return 2;
 
   let scene: Scene;
