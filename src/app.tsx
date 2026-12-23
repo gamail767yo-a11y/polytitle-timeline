@@ -10,9 +10,9 @@ import type { AnimationSpec, Scene, SegmentMode, Track } from './types.js';
 
 declare const __DEFAULT_SCENE__: unknown;
 const defaultScene = parseScene(__DEFAULT_SCENE__);
-const labels = { en: 'English', ru: 'Russian', ja: 'Japanese', ar: 'Arabic' } as const;
+const labels = { en: 'English', ru: 'Russian', ja: 'Japanese', ar: 'Arabic', 'zh-Hant': 'Traditional Chinese' } as const;
 const modeLabels = { word: 'Word', grapheme: 'Grapheme', group: 'Manual group' } as const;
-const shapeFont = { en: 'letter', ru: 'phrase', ja: 'scene', ar: 'script' } as const;
+const shapeFont = { en: 'letter', ru: 'phrase', ja: 'scene', ar: 'script', 'zh-Hant': 'scene' } as const;
 const toSeconds = (ms: number) => (ms / 1000).toFixed(2) + ' s';
 const activeStart = (scene: Scene) => Math.min(scene.duration_ms, Math.max(...scene.tracks.map((t) => t.animation.end_ms)));
 const cutSegmenter = new Intl.Segmenter(undefined, {granularity:'grapheme'});

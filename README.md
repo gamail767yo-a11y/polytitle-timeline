@@ -104,10 +104,22 @@ project could supply its frame index to the pure sampler, but you still
 need your own composition, drawing, fonts and video export. Polytitle Timeline
 does not install or run Remotion.
 
-The current scene format supports English, Russian, Japanese and Arabic tracks, up to eight tracks and a 20-second timeline. The preview uses local system fonts. Font fallback, text metrics, line breaks
+The current source build supports English, Russian, Japanese, Traditional Chinese (`zh-Hant`) and Arabic tracks, up to eight tracks and a 20-second timeline. The preview uses local system fonts. Font fallback, text metrics, line breaks
 and shaping can vary across machines and browsers. The tool does not bundle
 fonts or promise that separate renderers produce pixel-identical frames. It
 does not upload your text, generate assets or run a remote model.
+
+
+### Open an exported frame in your browser
+
+The [worked handoff](examples/handoff/scene.json) has three authored tracks: Japanese and Traditional Chinese phrases without inserted spaces, and an Arabic line that must stay joined. From the source checkout **after building**, run:
+
+```sh
+node dist/src/cli.js export examples/handoff/scene.json --out harbour.timeline.json
+node examples/handoff/render-frame.mjs harbour.timeline.json 12 > harbour-frame-12.html
+```
+
+Open `harbour-frame-12.html` locally. Frame 12 is half a second into this 24-fps example. Try frames 0 and 23 for the start and finish. Import the same JSON into the built editor to keep editing. The [consumer](examples/handoff/render-frame.mjs) validates the scene from the export, samples its timing, draws `render_units` rather than editing segments, and keeps each track's `lang` and `dir`. No external assets, new packages or browser script are required for the generated frame. It is a **still HTML frame**, not a video encoder, SRT converter or tested Remotion adapter. Use the current source build for this example; the archived v0.2.0 editor predates this locale. Traditional Chinese here uses the explicit `zh-Hant` locale; manual boundaries are the author's, not automatic translation.
 
 ## Development
 

@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "duration_ms": 1000,
+  "fps": 24,
+  "tracks": [
+    {
+      "id": "harbour-ja",
+      "locale": "ja",
+      "direction": "ltr",
+      "mode": "group",
+      "text": "夜の港に光が戻る",
+      "group_breaks": [
+        2,
+        4
+      ],
+      "animation": {
+        "start_ms": 0,
+        "end_ms": 800,
+        "stagger_ms": 50,
+        "offset_px": 12
+      }
+    },
+    {
+      "id": "harbour-zh",
+      "locale": "zh-Hant",
+      "direction": "ltr",
+      "mode": "group",
+      "text": "夜色退去港口甦醒",
+      "group_breaks": [
+        4
+      ],
+      "animation": {
+        "start_ms": 0,
+        "end_ms": 800,
+        "stagger_ms": 50,
+        "offset_px": 12
+      }
+    },
+    {
+      "id": "harbour-ar",
+      "locale": "ar",
+      "direction": "rtl",
+      "mode": "word",
+      "text": "يَعودُ النُّورُ إلى الميناء",
+      "animation": {
+        "start_ms": 0,
+        "end_ms": 800,
+        "stagger_ms": 50,
+        "offset_px": 12
+      }
+    }
+  ]
+}

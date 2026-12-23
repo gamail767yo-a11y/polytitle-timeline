@@ -1,4 +1,5 @@
-export type Locale = 'ru' | 'en' | 'ja' | 'ar';
+export const SUPPORTED_LOCALES = ['ru', 'en', 'ja', 'ar', 'zh-Hant'] as const;
+export type Locale = typeof SUPPORTED_LOCALES[number];
 export type SegmentMode = 'word' | 'grapheme' | 'group';
 export type Segment = { text: string; start: number; end: number; animate: boolean };
 export type AnimationSpec = { start_ms: number; end_ms: number; stagger_ms: number; offset_px: number };
