@@ -26,3 +26,50 @@ jobs:
         run: npm run browser:install
       - run: npm run test:browser
       - run: node dist/src/cli.js --version
+      - name: Verify a newly packed CLI in a separate Windows consumer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $false
+          $sourceVersion = (Get-Content -LiteralPath package.json -Raw | ConvertFrom-Json).version
+          $work = Join-Path $env:RUNNER_TEMP ("polytitle package smoke " + [Guid]::NewGuid().ToString("N"))
+          $archiveDir = Join-Path $work 'package archive'
+          $consumer = Join-Path $work 'clean consumer'
+          New-Item -ItemType Directory -Path $work | Out-Null
+          New-Item -ItemType Directory -Path $archiveDir, $consumer | Out-Null
+          & npm.cmd pack --pack-destination $archiveDir
+          if ($LASTEXITCODE -ne 0) { throw 'npm pack failed' }
+          $archives = @(Get-ChildItem -LiteralPath $archiveDir -Filter '*.tgz' -File)
+          if ($archives.Count -ne 1) { throw 'expected exactly one package archive' }
+          $archive = $archives[0].FullName
+          $hash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash
+          Push-Location -LiteralPath $consumer
+          try {
+            Set-Content -LiteralPath 'package.json' -Encoding utf8NoBOM -Value '{"name":"windows-consumer","version":"0.0.0","private":true}'
+            & npm.cmd install --no-fund --no-audit --save-exact $archive
+            if ($LASTEXITCODE -ne 0) { throw 'clean consumer install failed' }
+            $package = Join-Path $consumer 'node_modules/polytitle-timeline'
+            $shim = Join-Path $consumer 'node_modules/.bin/polytitle-timeline.cmd'
+            $meta = Get-Content -LiteralPath (Join-Path $package 'package.json') -Raw | ConvertFrom-Json
+            if ($meta.name -ne 'polytitle-timeline' -or $meta.version -ne $sourceVersion) { throw 'wrong installed package' }
+            if (-not (Test-Path -LiteralPath $shim -PathType Leaf)) { throw 'npm did not generate the native .cmd shim' }
+            $version = & $shim --version
+            if ($LASTEXITCODE -ne 0 -or ($version -join "`n").Trim() -ne $sourceVersion) { throw 'installed shim version mismatch' }
+            $fixture = Join-Path $package 'examples/polylight.json'
+            $output = Join-Path $consumer 'timeline with spaces.json'
+            $direct = & $shim validate $fixture
+            if ($LASTEXITCODE -ne 0) { throw 'installed shim validation failed' }
+            $viaNpx = & npx.cmd --no-install polytitle-timeline validate $fixture
+            if ($LASTEXITCODE -ne 0 -or ($direct -join "`n") -cne ($viaNpx -join "`n")) { throw 'local npx validation mismatch' }
+            $validated = ($direct -join "`n") | ConvertFrom-Json
+            if ($validated.status -ne 'valid' -or $validated.schema_version -ne 1 -or $validated.track_count -ne 4 -or $validated.duration_in_frames -ne 101) { throw 'fixture validation evidence mismatch' }
+            & $shim export $fixture --out $output
+            if ($LASTEXITCODE -ne 0) { throw 'installed shim export failed' }
+            $timeline = Get-Content -LiteralPath $output -Raw | ConvertFrom-Json
+            if ($timeline.schema_version -ne 1 -or $timeline.duration_in_frames -ne 101 -or $timeline.tracks.Count -ne 4) { throw 'export evidence mismatch' }
+            if (-not (Test-Path -LiteralPath (Join-Path $package 'dist/index.html') -PathType Leaf)) { throw 'bundled offline editor missing' }
+            if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $hash) { throw 'candidate archive changed' }
+            Write-Host "Verified freshly packed candidate $sourceVersion, SHA256 $hash"
+          } finally {
+            Pop-Location
+          }
