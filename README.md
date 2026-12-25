@@ -6,6 +6,8 @@
 
 [**Try the live editor — no installation**](https://gamail767yo-a11y.github.io/polytitle-timeline/) · [Offline editor file](proof/editor.html) · [Example timeline](proof/polylight-timeline.json) · [Verification](VERIFICATION.md) · [MIT License](LICENSE)
 
+**[Download v0.3.0 (Node.js 22+)](https://github.com/gamail767yo-a11y/polytitle-timeline/releases/tag/v0.3.0)** · Prepacked CLI and source ZIP with SHA-256 checksums. Download the CLI archive and verify it against `SHA256SUMS` (which also lists the source ZIP). In an existing disposable npm project, run `npm install /path/to/polytitle-timeline-0.3.0.tgz`, then `npx --no-install polytitle-timeline --version`. This installs the published GitHub archive, not an npm registry release; npm may fetch dependencies.
+
 ![Polytitle Timeline's actual editor with four writing systems and edited Japanese text](proof/edited-japanese.png)
 
 [Worked example: Four animation beats without inserting spaces](docs/field-note.md)
