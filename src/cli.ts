@@ -3,7 +3,7 @@ import { constants, realpathSync } from 'node:fs';
 import { open } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { durationInFrames, encodeTimeline } from './export.js';
-import { parseScene } from './scene.js';
+import { parseScene, SceneError } from './scene.js';
 import type { Scene } from './types.js';
 
 export const MAX_SCENE_BYTES = 128 * 1024;
@@ -59,8 +59,9 @@ async function readProject(path: string): Promise<Scene> {
   }
   try {
     return parseScene(data);
-  } catch {
-    throw new InputIssue('Project does not match the supported Polytitle Timeline scene schema.');
+  } catch (cause) {
+    const context = cause instanceof SceneError ? ' ' + cause.message : '';
+    throw new InputIssue('Project does not match the supported Polytitle Timeline scene schema.' + context);
   }
 }
 
