@@ -73,8 +73,19 @@ export function parseScene(value: unknown): Scene {
   if (!Array.isArray(raw.tracks) || raw.tracks.length < 1 || raw.tracks.length > LIMITS.tracks) {
     throw new SceneError('Expected one to eight tracks.');
   }
-  const tracks = Array.from(raw.tracks, (item) => parseTrack(item,duration_ms));
-  if (new Set(tracks.map(({id}) => id)).size !== tracks.length) throw new SceneError('Duplicate track ids.');
+  const tracks = Array.from(raw.tracks, (item, index) => {
+    try {
+      return parseTrack(item,duration_ms);
+    } catch (error) {
+      if (error instanceof SceneError) throw new SceneError('Track ' + (index+1) + ': ' + error.message);
+      throw error;
+    }
+  });
+  const knownIds = new Set<string>();
+  for (const [index, track] of tracks.entries()) {
+    if (knownIds.has(track.id)) throw new SceneError('Track ' + (index+1) + ': Duplicate track ids.');
+    knownIds.add(track.id);
+  }
   return { schema_version: 1, duration_ms, fps, tracks };
 }
 

@@ -225,6 +225,23 @@ describe('public CLI contract', () => {
     assert.ok(!existsSync(out));
   });
 
+  test('bad second track retains safe cause in both validate and export diagnostics', () => {
+    const invalid = {...scene(), tracks: [
+      track({id:'first'}), {...track({id:'second', text:'PRIVATE_TITLE_CANARY'}), locale:'zz'}
+    ]};
+    const input = localFile(JSON.stringify(invalid), 'private-file-name.json');
+    const out = path('bad-export.json');
+    for (const args of [['validate',input], ['export',input,'--out',out]]) {
+      const result = run(...args);
+      assert.equal(result.status,2);
+      assert.equal(result.stdout,'');
+      assert.match(result.stderr,/Track 2: Unsupported locale\./);
+      assert.ok(!result.stderr.includes('PRIVATE_TITLE_CANARY'));
+      assert.ok(!result.stderr.includes(input));
+    }
+    assert.ok(!existsSync(out));
+  });
+
   test('an existing export path is never truncated or overwritten', () => {
     const existing = localFile('Keep this version', 'existing.json');
     const result = run('export', localFile(JSON.stringify(scene())), '--out', existing);

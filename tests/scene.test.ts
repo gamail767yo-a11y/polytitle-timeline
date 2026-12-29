@@ -104,3 +104,18 @@ test('editor accepts saved JSON wrapper but reconstructs only from validated sce
 test('editor rejects a wrapper with a mismatched version',()=>{
   assert.throws(()=>parseEditorFile({...exportTimeline(fresh()),schema_version:2}),SceneError);
 });
+
+
+test('invalid track errors name one-based index and only fixed validation causes',()=>{
+  const raw = fresh();
+  const second = {...raw.tracks[1], text:'PRIVATE_TITLE_CANARY', locale:'zz'};
+  assert.throws(()=>parseScene({...raw,tracks:[raw.tracks[0],second]}), error =>
+    error instanceof SceneError && error.message === 'Track 2: Unsupported locale.');
+  const cuts = {...second, locale:'ja', text:'a\u0301b', mode:'group', group_breaks:[1]};
+  assert.throws(()=>parseScene({...raw,tracks:[raw.tracks[0],cuts]}), error =>
+    error instanceof SceneError && error.message === 'Track 2: Manual cuts must be ordered grapheme boundaries.');
+  assert.throws(()=>parseScene({...raw,tracks:[raw.tracks[0], {...raw.tracks[1], id:raw.tracks[0].id}]}),
+    /Track 2: Duplicate track ids/);
+  assert.throws(()=>parseScene({...raw,tracks:[raw.tracks[0], {...raw.tracks[1], title:'PRIVATE_TITLE_CANARY'}]}),
+    error => error instanceof SceneError && error.message === 'Track 2: Unknown or missing scene fields.');
+});
