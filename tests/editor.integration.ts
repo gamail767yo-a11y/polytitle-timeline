@@ -201,3 +201,26 @@ test('exported timeline drives a standalone browser frame without breaking CJK g
     assert.ok(frame===0 ? opacity===0 : frame===23 ? opacity===1 : opacity>0 && opacity<1);
   }
 }));
+
+
+test('invalid second-track import reports its index and preserves edited workspace and selection',()=>onPage(async page=>{
+  await page.getByRole('button',{name:'Select Japanese track'}).click();
+  const box=page.getByRole('textbox',{name:'Title text'});
+  await box.fill('月と星');
+  await page.getByRole('button',{name:'End',exact:true}).click();
+  const before=await titles(page).allTextContents();
+  const time=await page.getByTestId('time').textContent();
+  const input=page.getByLabel('Import JSON',{exact:true});
+  for (const [track,expected] of [
+    [{...demo.tracks[1],text:'PRIVATE_TITLE_CANARY',locale:'zz'}, 'Track 2: Unsupported locale.'],
+    [{...demo.tracks[1],text:'a\u0301b',mode:'group',group_breaks:[1]}, 'Track 2: Manual cuts must be ordered grapheme boundaries.'],
+  ] as const) {
+    await input.setInputFiles({name:'invalid-track.json',mimeType:'application/json',
+      buffer:Buffer.from(JSON.stringify({...demo,tracks:[demo.tracks[0],track]}))});
+    await page.getByText(expected,{exact:true}).waitFor();
+    assert.deepEqual(await titles(page).allTextContents(),before);
+    assert.equal(await box.inputValue(),'月と星');
+    assert.equal(await page.getByTestId('time').textContent(),time);
+    assert.ok(!(await page.locator('.notice').textContent())?.includes('PRIVATE_TITLE_CANARY'));
+  }
+}));
