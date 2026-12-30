@@ -17,6 +17,16 @@ export function durationInFrames(scene: Pick<Scene, 'duration_ms' | 'fps'>): num
   return Math.ceil(scene.duration_ms * scene.fps / 1000);
 }
 
+/** Map the shared preview clock to the displayed integer composition index.
+ * Correct only floating-point noise at an exact sampled frame boundary.
+ */
+export function frameAtTime(scene: Pick<Scene, 'duration_ms' | 'fps'>, timeMs: number): number {
+  if (!Number.isFinite(timeMs)) throw new RangeError('Expected finite time in milliseconds.');
+  const scaled = Math.min(scene.duration_ms, Math.max(0,timeMs)) * scene.fps / 1000;
+  return Math.min(durationInFrames(scene)-1,
+    Math.floor(scaled + 2 * Number.EPSILON * Math.max(1,scaled)));
+}
+
 /** Compact data only, retaining the exact characters and UTF-16 unit offsets. */
 export function exportTimeline(input: Scene): Timeline {
   const scene = parseScene(input);

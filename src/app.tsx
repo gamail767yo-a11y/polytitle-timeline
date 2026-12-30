@@ -1,7 +1,7 @@
 import { StrictMode, useEffect, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import { createRoot } from 'react-dom/client';
-import { encodeTimeline, sampleSceneFrame } from './export.js';
+import { durationInFrames, encodeTimeline, frameAtTime, sampleCompositionFrame, sampleSceneFrame } from './export.js';
 import { LIMITS, parseEditorFile, parseScene, SceneError } from './scene.js';
 import { segmentTrack } from './segment.js';
 import { shapeAsUnit } from './timing.js';
@@ -119,7 +119,12 @@ function App() {
     setScene(defaultScene); setActive(defaultScene.tracks[0].id); setDraftText(defaultScene.tracks[0].text); stopAt(activeStart(defaultScene)); setNotice('Demo restored.');
   }
   const letters = Array.from(cutSegmenter.segment(track.text));
-  const activeFrame = Math.min(Math.ceil(scene.duration_ms*scene.fps/1000)-1,Math.floor(ms*scene.fps/1000));
+  const frameCount = durationInFrames(scene);
+  const activeFrame = frameAtTime(scene,ms);
+  const stepFrame = (delta: -1 | 1) => {
+    const next = Math.max(0,Math.min(frameCount-1,activeFrame+delta));
+    stopAt(sampleCompositionFrame(scene,next).time_ms);
+  };
   const activeTiming: Array<[keyof AnimationSpec,string,number,number]> = [
     ['start_ms','Start',0,track.animation.end_ms-1],
     ['end_ms','Finish',track.animation.start_ms+1,scene.duration_ms],
@@ -178,12 +183,14 @@ function App() {
               <button type="button" className="round" aria-label={playing?'Pause':'Play'} onClick={()=>setPlaying(!playing)}>{icon(!playing)}</button>
               <div className="readout"><strong><output data-testid="time" htmlFor="timeline">{toSeconds(ms)}</output></strong><span> / {toSeconds(scene.duration_ms)}</span></div>
               <button className="plain" type="button" onClick={()=>stopAt(0)}>Start</button>
+              <button className="plain" type="button" disabled={activeFrame===0} onClick={()=>stepFrame(-1)}>Previous frame</button>
+              <button className="plain" type="button" disabled={activeFrame===frameCount-1} onClick={()=>stepFrame(1)}>Next frame</button>
               <button className="plain" type="button" onClick={()=>stopAt(scene.duration_ms)}>End</button>
             </div>
             <label className="sr-only" htmlFor="timeline">Shared time</label>
             <input id="timeline" data-testid="timeline" className="scrubber" type="range" min={0} max={scene.duration_ms} step={1}
               value={Math.round(ms)} onChange={(event)=>stopAt(Number(event.currentTarget.value))}/>
-            <div className="timeline-ends"><span>00:00</span><span>FRAME {activeFrame+1}</span><span>{toSeconds(scene.duration_ms)}</span></div>
+            <div className="timeline-ends"><span>00:00</span><span data-testid="frame-number">FRAME {activeFrame+1}</span><span>{toSeconds(scene.duration_ms)}</span></div>
           </div>
         </section>
 

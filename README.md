@@ -58,6 +58,8 @@ connection is needed after setup. The install step needs the npm packages.
 3. Press **Play** or drag the shared timeline to inspect all tracks at the same moment. The tracks are editable source text, not automatic translations.
 4. **Export timeline JSON** downloads a file. **Import JSON** reopens either a scene or a Polytitle Timeline export locally; **Reset demo** restores PolyLight.
 
+In the development checkout, **Previous frame** and **Next frame** pause playback and sample the adjacent integer composition frame on all tracks. The stage numbers frames from 1; exported frame indexes start at 0. Buttons clamp at the first and last frames and work with Tab, Enter, or Space without global shortcuts in the title field. The Start/End controls still show the two elapsed-time endpoints; End can be later than the final sampled frame. The published v0.3.0 package predates these controls.
+
 ### Troubleshooting an invalid import
 
 In the development checkout, an invalid track now reports its one-based position and the fixed validation cause. For example, if the second track in an otherwise valid scene contains `"locale": "zz"`, the editor and CLI report `Track 2: Unsupported locale.` The existing scene and selection stay intact in the editor. Correct that field before reimporting or rerunning `validate`. These diagnostics do not echo title text, filenames or arbitrary input values; the supported schema is unchanged. Published v0.3.0 predates these diagnostics.

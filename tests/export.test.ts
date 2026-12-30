@@ -7,7 +7,7 @@ import { after, before, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { MAX_SCENE_BYTES, parseCliArgs } from '../src/cli.js';
 import {
-  durationInFrames, encodeTimeline, exportTimeline, sampleCompositionFrame, sampleSceneFrame,
+  durationInFrames, encodeTimeline, exportTimeline, frameAtTime, sampleCompositionFrame, sampleSceneFrame,
   type Timeline,
 } from '../src/export.js';
 import type { Scene, Track } from '../src/types.js';
@@ -129,6 +129,19 @@ describe('portable timeline adapter', () => {
     const input = scene();
     assert.deepEqual(sampleCompositionFrame(input, 12), sampleSceneFrame(input, 500));
     assert.equal(sampleCompositionFrame(input, 0).time_ms, 0);
+  });
+
+  test('sampled frame times map back to the same index at every supported fps', () => {
+    for (let fps=1;fps<=60;fps++) {
+      const input={...scene(),duration_ms:19999,fps};
+      for(let i=0;i<durationInFrames(input);i++) {
+        assert.equal(frameAtTime(input,i*1000/fps),i);
+        if(i) assert.equal(frameAtTime(input,i*1000/fps-0.001),i-1);
+      }
+      assert.equal(frameAtTime(input,-1),0);
+      assert.equal(frameAtTime(input,input.duration_ms),durationInFrames(input)-1);
+    }
+    assert.throws(()=>frameAtTime(scene(),NaN),RangeError);
   });
 
   test('last composition sample lies within a non-frame-aligned scene duration', () => {
