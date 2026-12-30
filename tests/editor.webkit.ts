@@ -79,6 +79,17 @@ test('offline WebKit mixed-script editing preserves authored cuts and native RTL
       assert.deepEqual(await page.locator('[data-track="harbour-zh"] [data-unit="animated"]').allTextContents(),
         ['夜色退去','港口甦醒']);
       assert.equal(await page.locator('[data-track="harbour-ar"] [data-native-run]').count(),1);
+      await page.getByRole('button',{name:'Select Arabic track',exact:true}).click();
+      await page.getByRole('button',{name:'Duplicate selected track',exact:true}).click();
+      assert.equal(await page.getByRole('button',{name:'Select Arabic track 04',exact:true}).getAttribute('aria-pressed'),'true');
+      const copied=page.locator('[data-track="harbour-ar-copy"]');
+      assert.equal(await copied.locator('[data-native-run]').count(),1);
+      assert.equal(await copied.getByTestId('track-title').getAttribute('dir'),'rtl');
+      assert.equal(await copied.getByTestId('track-title').textContent(),await page.locator('[data-track="harbour-ar"] [data-testid="track-title"]').textContent());
+      page.once('dialog',d=>d.accept());
+      await page.getByRole('button',{name:'Remove selected track',exact:true}).click();
+      assert.equal(await copied.count(),0);
+      assert.equal(await page.locator('[data-track="harbour-ar"] [data-native-run]').count(),1);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
       assert.deepEqual(remote,[]);
       assert.deepEqual(errors,[]);
