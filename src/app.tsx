@@ -9,7 +9,9 @@ import { rebaseManualCuts } from './group-edits.js';
 import type { AnimationSpec, Scene, SegmentMode, Track } from './types.js';
 
 declare const __DEFAULT_SCENE__: unknown;
+declare const __HANDOFF_SCENE__: unknown;
 const defaultScene = parseScene(__DEFAULT_SCENE__);
+const handoffScene = parseScene(__HANDOFF_SCENE__);
 const labels = { en: 'English', ru: 'Russian', ja: 'Japanese', ar: 'Arabic', 'zh-Hant': 'Traditional Chinese' } as const;
 const modeLabels = { word: 'Word', grapheme: 'Grapheme', group: 'Manual group' } as const;
 const shapeFont = { en: 'letter', ru: 'phrase', ja: 'scene', ar: 'script', 'zh-Hant': 'scene' } as const;
@@ -118,6 +120,14 @@ function App() {
   function reset() {
     setScene(defaultScene); setActive(defaultScene.tracks[0].id); setDraftText(defaultScene.tracks[0].text); stopAt(activeStart(defaultScene)); setNotice('Demo restored.');
   }
+  function loadCjkSample() {
+    const uneditedSample = [defaultScene,handoffScene].some(sample=>JSON.stringify(sample)===JSON.stringify(scene));
+    if ((!uneditedSample || draftText!==track.text) &&
+        !window.confirm('Load the CJK sample and replace the current scene? Export your timeline first to keep edits.')) return;
+    setScene(handoffScene); setActive(handoffScene.tracks[0].id);
+    setDraftText(handoffScene.tracks[0].text); stopAt(activeStart(handoffScene));
+    setNotice('CJK sample loaded. Reset demo returns to PolyLight.');
+  }
   const letters = Array.from(cutSegmenter.segment(track.text));
   const frameCount = durationInFrames(scene);
   const activeFrame = frameAtTime(scene,ms);
@@ -140,9 +150,9 @@ function App() {
 
       <header className="hero">
         <div className="hero-copy">
-          <p className="eyebrow"><span className="signal"></span> KINETIC TYPE / FOUR SCRIPTS</p>
+          <p className="eyebrow"><span className="signal"></span> KINETIC TYPE / MULTISCRIPT</p>
           <h1>Letters<br/>in <em>motion.</em></h1>
-          <p>One clock, four writing systems. Tune the rhythm without tearing the letters apart.</p>
+          <p>One clock, multiple writing systems. Tune the rhythm without tearing the letters apart.</p>
         </div>
         <div className="hero-side" aria-hidden="true">
           <div className="orbit"><span>あ</span><span>Ж</span><span>ع</span><span>A</span><i></i></div>
@@ -232,6 +242,7 @@ function App() {
           <div className="actions">
             <button type="button" className="primary" onClick={download}>Export timeline JSON <Arrow/></button>
             <label className="secondary import">Import JSON<input type="file" aria-label="Import JSON" accept=".json,application/json" onChange={(event)=>{void load(event);}}/></label>
+            <button type="button" className="secondary" onClick={loadCjkSample}>Load CJK sample</button>
             <button type="button" className="secondary" onClick={reset}>Reset demo</button>
           </div>
           <output className="notice" aria-live="polite">{notice}</output>

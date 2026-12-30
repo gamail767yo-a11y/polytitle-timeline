@@ -3,12 +3,13 @@ import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
 const path=(filename)=>fileURLToPath(new URL(filename,import.meta.url));
 const data=JSON.parse(await readFile(path('../examples/polylight.json'),'utf8'));
+const handoff=JSON.parse(await readFile(path('../examples/handoff/scene.json'),'utf8'));
 const notices=(await Promise.all(['react','react-dom'].map(async (pkg)=>pkg+'\n'+await readFile(path('../node_modules/'+pkg+'/LICENSE'),'utf8')))).join('\n');
 const css=await readFile(path('../src/editor.css'),'utf8');
 const bundled=await build({
   entryPoints:[path('../src/app.tsx')], bundle:true, minify:true, platform:'browser',
   target:['chrome120','safari17'], format:'iife', write:false,
-  define:{__DEFAULT_SCENE__:JSON.stringify(data),'process.env.NODE_ENV':'"production"'},
+  define:{__DEFAULT_SCENE__:JSON.stringify(data),__HANDOFF_SCENE__:JSON.stringify(handoff),'process.env.NODE_ENV':'"production"'},
 });
 const javascript=bundled.outputFiles[0].text.replace(/<\/script/gi,'<\\/script');
 const template='<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'

@@ -56,7 +56,7 @@ connection is needed after setup. The install step needs the npm packages.
 1. The [PolyLight scene](examples/README.md) opens with four title tracks. Select one in **The stage** to edit its text in the inspector.
 2. Choose **Word**, **Grapheme**, or **Manual group**, then adjust start, finish, stagger and rise distance.
 3. Press **Play** or drag the shared timeline to inspect all tracks at the same moment. The tracks are editable source text, not automatic translations.
-4. **Export timeline JSON** downloads a file. **Import JSON** reopens either a scene or a Polytitle Timeline export locally; **Reset demo** restores PolyLight.
+4. **Export timeline JSON** downloads a file. **Import JSON** reopens either a scene or a Polytitle Timeline export locally; **Reset demo** restores PolyLight. In the development build, **Load CJK sample** opens the existing authored Japanese, Traditional Chinese and Arabic handoff scene directly, without a download or network request. If you have edited or imported a different scene, the editor asks before replacing it; export your timeline first to retain your work. The published v0.3.0 archive predates this sample action.
 
 In the development checkout, **Previous frame** and **Next frame** pause playback and sample the adjacent integer composition frame on all tracks. The stage numbers frames from 1; exported frame indexes start at 0. Buttons clamp at the first and last frames and work with Tab, Enter, or Space without global shortcuts in the title field. The Start/End controls still show the two elapsed-time endpoints; End can be later than the final sampled frame. The published v0.3.0 package predates these controls.
 
