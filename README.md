@@ -4,7 +4,7 @@
 
 **Preview several versions of an animated title on one timeline.** A local React/TypeScript workbench for English, Russian, Japanese and Arabic motion typography: compare tracks on one clock, tune manual grouping and export timing JSON.
 
-[**Try the live editor — no installation**](https://gamail767yo-a11y.github.io/polytitle-timeline/) · [Offline editor file](proof/editor.html) · [Example timeline](proof/polylight-timeline.json) · [Verification](VERIFICATION.md) · [MIT License](LICENSE)
+[**Try the live editor — no installation**](https://gamail767yo-a11y.github.io/polytitle-timeline/) · [Current offline editor HTML](https://raw.githubusercontent.com/gamail767yo-a11y/polytitle-timeline/gh-pages/index.html) · [Example timeline](proof/polylight-timeline.json) · [Verification](VERIFICATION.md) · [MIT License](LICENSE)
 
 **[Download v0.3.0 (Node.js 22+)](https://github.com/gamail767yo-a11y/polytitle-timeline/releases/tag/v0.3.0)** · Prepacked CLI and source ZIP with SHA-256 checksums. Download the CLI archive and verify it against `SHA256SUMS` (which also lists the source ZIP). In an existing disposable npm project, run `npm install /path/to/polytitle-timeline-0.3.0.tgz`, then `npx --no-install polytitle-timeline --version`. This installs the published GitHub archive, not an npm registry release; npm may fetch dependencies.
 
@@ -21,7 +21,9 @@
 
 The observed editor is above; see the [mobile Arabic screenshot](proof/arabic-native-run.png), [edited output](proof/edited-japanese-timeline.json) and [independent comparison](docs/comparison.md). This comparison is a synthetic fixture, not a benchmark against another film editor.
 
-**Try without installation:** download the [standalone editor HTML](https://github.com/gamail767yo-a11y/polytitle-timeline/raw/refs/heads/main/proof/editor.html), save it and open the downloaded file in a browser. It works offline after download; no Node, account, or API key needed.
+**Try without installation:** save the [current standalone editor HTML](https://raw.githubusercontent.com/gamail767yo-a11y/polytitle-timeline/gh-pages/index.html) as `polytitle-editor.html` (right-click the link and choose **Save link as**, since GitHub serves the raw file as plain text), then open the downloaded HTML in a browser. It is the same build as the live editor and works offline after download; no Node, account, or API key needed. It includes **Load CJK sample** and the exact frame-step controls.
+
+The [archived v0.2 proof editor](proof/editor.html) is retained unchanged with the original evidence. It predates those controls and the Traditional Chinese sample; the published v0.3.0 download above also predates these development features.
 
 **Scope:** one short animated title, JSON timing export only (not MP4/GIF or a Remotion renderer). It uses local system fonts. Tested in a pinned Chromium browser; Safari and cross-browser font pixel parity are not verified.
 
@@ -56,9 +58,9 @@ connection is needed after setup. The install step needs the npm packages.
 1. The [PolyLight scene](examples/README.md) opens with four title tracks. Select one in **The stage** to edit its text in the inspector.
 2. Choose **Word**, **Grapheme**, or **Manual group**, then adjust start, finish, stagger and rise distance.
 3. Press **Play** or drag the shared timeline to inspect all tracks at the same moment. The tracks are editable source text, not automatic translations.
-4. **Export timeline JSON** downloads a file. **Import JSON** reopens either a scene or a Polytitle Timeline export locally; **Reset demo** restores PolyLight. In the development build, **Load CJK sample** opens the existing authored Japanese, Traditional Chinese and Arabic handoff scene directly, without a download or network request. If you have edited or imported a different scene, the editor asks before replacing it; export your validated timeline first to retain your work. An unapplied text draft is not part of that JSON, so cancel to fix or copy such a draft before switching samples. The published v0.3.0 archive predates this sample action.
+4. **Export timeline JSON** downloads a file. **Import JSON** reopens either a scene or a Polytitle Timeline export locally; **Reset demo** restores PolyLight. In the current live/offline editor and development build, **Load CJK sample** opens the existing authored Japanese, Traditional Chinese and Arabic handoff scene directly, without a download or network request. If you have edited or imported a different scene, the editor asks before replacing it; export your validated timeline first to retain your work. An unapplied text draft is not part of that JSON, so cancel to fix or copy such a draft before switching samples. The published v0.3.0 archive predates this sample action.
 
-In the development checkout, **Previous frame** and **Next frame** pause playback and sample the adjacent integer composition frame on all tracks. The stage numbers frames from 1; exported frame indexes start at 0. Buttons clamp at the first and last frames and work with Tab, Enter, or Space without global shortcuts in the title field. The Start/End controls still show the two elapsed-time endpoints; End can be later than the final sampled frame. The published v0.3.0 package predates these controls.
+In the current live/offline editor and development checkout, **Previous frame** and **Next frame** pause playback and sample the adjacent integer composition frame on all tracks. The stage numbers frames from 1; exported frame indexes start at 0. Buttons clamp at the first and last frames and work with Tab, Enter, or Space without global shortcuts in the title field. The Start/End controls still show the two elapsed-time endpoints; End can be later than the final sampled frame. The published v0.3.0 package predates these controls.
 
 ### Troubleshooting an invalid import
 
