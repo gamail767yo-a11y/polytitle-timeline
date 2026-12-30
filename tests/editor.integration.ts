@@ -519,3 +519,72 @@ test('same-language imported tracks have unique accessible choices and copy IDs 
   assert.deepEqual(ids,[long,long.slice(0,25)+'-copy-2',collision]);
   assert.equal(new Set(ids).size,3);
 }));
+
+test('explicit composition timing preserves every track and unapplied title through exact frame and export round-trip',{timeout:30_000},()=>onPage(async page=>{
+  const fps=page.getByRole('spinbutton',{name:'Composition frame rate',exact:true});
+  const duration=page.getByRole('spinbutton',{name:'Composition duration',exact:true});
+  const apply=page.getByRole('button',{name:'Apply composition timing',exact:true});
+  const box=page.getByRole('textbox',{name:'Title text'});
+  const time=page.getByTestId('time'),frame=page.getByTestId('frame-number');
+  await page.getByRole('button',{name:'Select Japanese track',exact:true}).click();
+  await box.fill('');
+  await page.getByRole('button',{name:'End',exact:true}).click();
+  await fps.fill('30');await duration.fill('6000');
+  assert.equal(await page.getByTestId('timeline').getAttribute('max'),'4200');
+  assert.equal(await time.textContent(),'4.20 s');
+  await duration.focus();await page.keyboard.press('Enter');
+  await page.getByText('Composition timing applied. Track timing and text unchanged.',{exact:true}).waitFor();
+  assert.equal(await time.textContent(),'4.20 s');
+  assert.equal(await frame.textContent(),'FRAME 127');
+  assert.equal(await page.getByTestId('timeline').getAttribute('max'),'6000');
+  assert.equal(await box.inputValue(),'');
+  assert.equal(await page.getByRole('button',{name:'Select Japanese track',exact:true}).getAttribute('aria-pressed'),'true');
+  const [d]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:/export timeline json/i}).click()]);
+  const path=await d.path();const data=JSON.parse(await readFile(path,'utf8'));
+  assert.deepEqual(data.scene,{...demo,fps:30,duration_ms:6000});
+  assert.equal(data.duration_in_frames,180);
+  await box.fill(demo.tracks[2].text);
+  await page.getByLabel('Import JSON',{exact:true}).setInputFiles(path);
+  await page.getByText('Local scene loaded.',{exact:true}).waitFor();
+  assert.equal(await fps.inputValue(),'30');assert.equal(await duration.inputValue(),'6000');
+  await page.getByRole('button',{name:'End',exact:true}).click();
+  await duration.fill('2000');await apply.click();
+  assert.equal(await time.textContent(),'2.00 s');
+  assert.equal(await frame.textContent(),'FRAME 60');
+  await page.getByRole('button',{name:'Start',exact:true}).click();
+  await page.getByRole('button',{name:'Next frame',exact:true}).click();
+  assert.equal(await frame.textContent(),'FRAME 2');assert.equal(await time.textContent(),'0.03 s');
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
+},390));
+
+test('invalid and unapplied composition inputs cannot trim tracks or silently replace validated settings',{timeout:30_000},()=>onPage(async page=>{
+  const fps=page.getByRole('spinbutton',{name:'Composition frame rate',exact:true});
+  const duration=page.getByRole('spinbutton',{name:'Composition duration',exact:true});
+  const apply=page.getByRole('button',{name:'Apply composition timing',exact:true});
+  const reset=page.getByRole('button',{name:'Reset demo',exact:true});
+  const initial=await titles(page).allTextContents();
+  await duration.fill('1879');await apply.click();
+  await page.getByText(/Duration must be at least 1880 ms to retain every track finish/).waitFor();
+  for(const value of ['','0','61','29.97']){
+    await fps.fill(value);await duration.fill('6000');await apply.click();
+    await page.getByText(/Enter whole-number FPS/).waitFor();
+    assert.equal(await page.getByTestId('timeline').getAttribute('max'),'4200');
+  }
+  await fps.fill('60');await duration.fill('20001');await apply.click();
+  await page.getByText(/Enter whole-number FPS/).waitFor();
+  assert.equal(await page.getByTestId('timeline').getAttribute('max'),'4200');
+  assert.deepEqual(await titles(page).allTextContents(),initial);
+  const [d]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:/export timeline json/i}).click()]);
+  const exportData=JSON.parse(await readFile(await d.path(),'utf8'));
+  assert.deepEqual(exportData.scene,demo);
+  await page.getByText(/Unapplied composition settings are not included/).waitFor();
+  page.once('dialog',async dialog=>{assert.match(dialog.message(),/unapplied composition settings/);await dialog.dismiss();});
+  await reset.click();assert.equal(await fps.inputValue(),'60');assert.equal(await duration.inputValue(),'20001');
+  page.once('dialog',dialog=>dialog.accept());await reset.click();
+  assert.equal(await fps.inputValue(),'24');assert.equal(await duration.inputValue(),'4200');
+  await fps.fill('60');await duration.fill('20000');await apply.click();
+  assert.equal(await page.getByTestId('timeline').getAttribute('max'),'20000');
+  await page.getByRole('button',{name:'End',exact:true}).click();
+  assert.equal(await page.getByTestId('frame-number').textContent(),'FRAME 1200');
+  assert.deepEqual(await titles(page).allTextContents(),initial);
+},390));
