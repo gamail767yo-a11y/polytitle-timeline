@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useState } from 'react';
+import { StrictMode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { durationInFrames, encodeTimeline, frameAtTime, sampleCompositionFrame, sampleSceneFrame } from './export.js';
@@ -39,6 +39,33 @@ function App() {
   const track = scene.tracks.find((t) => t.id === active) ?? scene.tracks[0];
   const sampled = sampleSceneFrame(scene,ms);
   const current = sampled.tracks.find((t) => t.id === track.id)!;
+  // File reads are asynchronous: guard the committed workspace at completion,
+  // not the possibly stale render that started the read.
+  const workspace = useRef({scene,track,draftText});
+  const importGeneration = useRef(0);
+  useLayoutEffect(()=>{workspace.current={scene,track,draftText};},[scene,track,draftText]);
+  const draftWarning='The current text draft is not applied and is not included in exported JSON. Cancel to fix or copy it first.';
+
+  function confirmReplacement(action:string,next:Scene) {
+    const snapshot=workspace.current;
+    const currentKey=JSON.stringify(snapshot.scene);
+    const unappliedDraft=snapshot.draftText!==snapshot.track.text;
+    const pristineSample=[defaultScene,handoffScene].some(sample=>JSON.stringify(sample)===currentKey);
+    if (!unappliedDraft && (pristineSample || currentKey===JSON.stringify(next))) return true;
+    return window.confirm(action+' '+(unappliedDraft?draftWarning:'Export your timeline first to keep edits.'));
+  }
+
+  function replaceScene(next:Scene,note:string) {
+    importGeneration.current++;
+    setScene(next);setActive(next.tracks[0].id);setDraftText(next.tracks[0].text);
+    stopAt(activeStart(next));setNotice(note);
+  }
+
+  function selectTrack(row:Track) {
+    if(row.id===track.id) return;
+    if(draftText!==track.text && !window.confirm('Switch tracks? '+draftWarning)) return;
+    setActive(row.id);setDraftText(row.text);setNotice('');
+  }
 
   useEffect(() => {
     if (!playing) return;
@@ -103,33 +130,31 @@ function App() {
     anchor.href = url; anchor.download = 'polytitle-timeline.json';
     anchor.click();
     window.setTimeout(()=>URL.revokeObjectURL(url), 1_000);
-    setNotice('Timeline JSON exported.');
+    setNotice(draftText!==track.text ? 'Timeline JSON exported from the last valid scene. The current text draft is not included.' : 'Timeline JSON exported.');
   }
   async function load(event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget;
     const file = input.files?.item(0);
     input.value = '';
     if (!file) return;
+    const generation=++importGeneration.current;
     try {
       if (file.size > 128 * 1024) throw new SceneError('Choose a JSON file under 128 KiB.');
       const next = parseEditorFile(JSON.parse(await file.text()));
-      setScene(next); setActive(next.tracks[0].id); setDraftText(next.tracks[0].text); stopAt(activeStart(next));
-      setNotice('Local scene loaded.');
-    } catch (e) { setNotice(e instanceof SceneError ? e.message : 'Could not read this scene JSON.'); }
+      if (generation!==importGeneration.current) return;
+      if (!confirmReplacement('Import this JSON and replace the current scene?',next)) return;
+      replaceScene(next,'Local scene loaded.');
+    } catch (e) {
+      if (generation===importGeneration.current) setNotice(e instanceof SceneError ? e.message : 'Could not read this scene JSON.');
+    }
   }
   function reset() {
-    setScene(defaultScene); setActive(defaultScene.tracks[0].id); setDraftText(defaultScene.tracks[0].text); stopAt(activeStart(defaultScene)); setNotice('Demo restored.');
+    if (!confirmReplacement('Reset to PolyLight and replace the current scene?',defaultScene)) return;
+    replaceScene(defaultScene,'Demo restored.');
   }
   function loadCjkSample() {
-    const uneditedSample = [defaultScene,handoffScene].some(sample=>JSON.stringify(sample)===JSON.stringify(scene));
-    const unappliedDraft = draftText!==track.text;
-    const warning = unappliedDraft
-      ? 'Load the CJK sample and replace the current scene? The current text draft is not applied and is not included in exported JSON. Cancel to fix or copy it first.'
-      : 'Load the CJK sample and replace the current scene? Export your timeline first to keep edits.';
-    if ((!uneditedSample || unappliedDraft) && !window.confirm(warning)) return;
-    setScene(handoffScene); setActive(handoffScene.tracks[0].id);
-    setDraftText(handoffScene.tracks[0].text); stopAt(activeStart(handoffScene));
-    setNotice('CJK sample loaded. Reset demo returns to PolyLight.');
+    if (!confirmReplacement('Load the CJK sample and replace the current scene?',handoffScene)) return;
+    replaceScene(handoffScene,'CJK sample loaded. Reset demo returns to PolyLight.');
   }
   const letters = Array.from(cutSegmenter.segment(track.text));
   const frameCount = durationInFrames(scene);
@@ -174,7 +199,7 @@ function App() {
                 <article className={'track ' + shapeFont[row.locale] + (active === row.id ? ' selected':'')}
                   key={row.id} data-track={row.id}>
                   <button className="select-track" type="button" aria-pressed={active===row.id}
-                    aria-label={'Select ' + labels[row.locale] + ' track'} onClick={()=>{setActive(row.id);setDraftText(row.text);setNotice('');}}>
+                    aria-label={'Select ' + labels[row.locale] + ' track'} onClick={()=>selectTrack(row)}>
                     <span>{String(i+1).padStart(2,'0')}</span>{labels[row.locale]}<Arrow/>
                   </button>
                   <div className="motion-title" lang={row.locale} dir={row.direction} aria-label={row.text} role="img" data-testid="track-title">

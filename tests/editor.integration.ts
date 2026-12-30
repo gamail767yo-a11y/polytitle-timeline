@@ -140,7 +140,14 @@ test('all edit and playback state can be reset to the packaged original',()=>onP
   await page.getByRole('textbox',{name:'Title text'}).fill('月と星');
   assert.equal(await titles(page).nth(2).textContent(),'月と星');
   await page.getByRole('button',{name:'Start',exact:true}).click();
-  await page.getByRole('button',{name:'Reset demo',exact:true}).click();
+  const reset=page.getByRole('button',{name:'Reset demo',exact:true});
+  page.once('dialog',async dialog=>{assert.match(dialog.message(),/Export your timeline first/);await dialog.dismiss();});
+  await reset.click();
+  assert.equal(await titles(page).nth(2).textContent(),'月と星');
+  assert.equal(await page.getByRole('textbox',{name:'Title text'}).inputValue(),'月と星');
+  assert.equal(await page.getByTestId('time').textContent(),'0.00 s');
+  page.once('dialog',async dialog=>{assert.match(dialog.message(),/Reset to PolyLight/);await dialog.accept();});
+  await reset.click();
   assert.equal(await titles(page).nth(2).textContent(),demo.tracks[2].text);
   assert.equal(await page.getByTestId('time').textContent(),'1.88 s');
   assert.equal(await page.getByRole('textbox',{name:'Title text'}).inputValue(),demo.tracks[0].text);
@@ -162,6 +169,7 @@ test('file import and JSON download are local and round-trip an edit',()=>onPage
   assert.equal(encoded.format,'typemotion-lab.timeline');
   assert.deepEqual(encoded.scene,newScene);
   assert.deepEqual(encoded.tracks.find((track:{id:string})=>track.id==='ar-title').shaped_as_unit,true);
+  page.once('dialog',dialog=>dialog.accept());
   await page.getByRole('button',{name:'Reset demo',exact:true}).click();
   await input.setInputFiles(path);
   await page.getByText('Local scene loaded.').waitFor();
@@ -305,6 +313,7 @@ test('loading CJK sample asks before discarding valid edits or an invalid draft'
   await sample.click();
   assert.equal(await titles(page).first().textContent(),'Keep this authored edit');
   assert.equal(await box.inputValue(),'Keep this authored edit');
+  page.once('dialog',dialog=>dialog.accept());
   await page.getByRole('button',{name:'Reset demo',exact:true}).click();
   await box.fill('');
   page.once('dialog',async dialog=>{assert.match(dialog.message(),/not included in exported JSON/);await dialog.dismiss();});
@@ -315,4 +324,114 @@ test('loading CJK sample asks before discarding valid edits or an invalid draft'
   await sample.click();
   assert.equal(await titles(page).count(),3);
   assert.equal(await box.inputValue(),'夜の港に光が戻る');
+}));
+
+
+test('reset and valid import protect validated work and unapplied drafts, invalid import does not prompt',{timeout:20_000},()=>onPage(async page=>{
+  const box=page.getByRole('textbox',{name:'Title text'});
+  const input=page.getByLabel('Import JSON',{exact:true});
+  const next=structuredClone(demo);next.tracks[0].text='Imported title';
+  const file={name:'replacement.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(next))};
+  await box.fill('Keep validated title');
+  const before=await titles(page).allTextContents();
+  await page.getByRole('button',{name:'End',exact:true}).click();
+  const time=await page.getByTestId('time').textContent();
+  const handledValid=new Promise<void>(resolve=>page.once('dialog',async d=>{assert.match(d.message(),/Import this JSON.*Export your timeline first/);await d.dismiss();resolve();}));
+  await input.setInputFiles(file);
+  await handledValid;
+  assert.deepEqual(await titles(page).allTextContents(),before);
+  assert.equal(await page.getByTestId('time').textContent(),time);
+
+  await box.fill('');
+  const reset=page.getByRole('button',{name:'Reset demo',exact:true});
+  page.once('dialog',async d=>{assert.match(d.message(),/not included in exported JSON/);await d.dismiss();});
+  await reset.click();
+  assert.equal(await box.inputValue(),'');
+  assert.deepEqual(await titles(page).allTextContents(),before);
+  let invalidDialogs=0;
+  const invalid=async(d:import('playwright').Dialog)=>{invalidDialogs++;await d.dismiss();};
+  page.on('dialog',invalid);
+  await input.setInputFiles({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from('{}')});
+  await page.getByText('Unknown or missing scene fields.',{exact:true}).waitFor();
+  page.off('dialog',invalid);
+  assert.equal(invalidDialogs,0);
+  assert.equal(await box.inputValue(),'');
+  assert.deepEqual(await titles(page).allTextContents(),before);
+  const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:/export timeline json/i}).click()]);
+  assert.equal(JSON.parse(await readFile(await download.path(),'utf8')).scene.tracks[0].text,'Keep validated title');
+  await page.getByText('Timeline JSON exported from the last valid scene. The current text draft is not included.',{exact:true}).waitFor();
+  const handledDraft=new Promise<void>(resolve=>page.once('dialog',async d=>{assert.match(d.message(),/not included in exported JSON/);await d.dismiss();resolve();}));
+  await input.setInputFiles(file);
+  await handledDraft;
+  assert.equal(await box.inputValue(),'');
+  assert.deepEqual(await titles(page).allTextContents(),before);
+  page.once('dialog',async d=>{assert.match(d.message(),/Cancel to fix or copy it first/);await d.accept();});
+  await input.setInputFiles(file);
+  await page.getByText('Local scene loaded.',{exact:true}).waitFor();
+  assert.equal(await box.inputValue(),'Imported title');
+},390));
+
+test('changing track never silently discards an unapplied draft, selecting the same track keeps it',{timeout:20_000},()=>onPage(async page=>{
+  const box=page.getByRole('textbox',{name:'Title text'});
+  const en=page.getByRole('button',{name:'Select English track'});
+  const ja=page.getByRole('button',{name:'Select Japanese track'});
+  await box.fill('Last valid title');
+  await box.fill('');
+  await en.click();
+  assert.equal(await box.inputValue(),'');
+  page.once('dialog',async d=>{assert.match(d.message(),/Switch tracks.*not included in exported JSON/);await d.dismiss();});
+  await ja.click();
+  assert.equal(await en.getAttribute('aria-pressed'),'true');
+  assert.equal(await box.inputValue(),'');
+  page.once('dialog',async d=>{assert.match(d.message(),/Cancel to fix or copy it first/);await d.accept();});
+  await ja.click();
+  assert.equal(await ja.getAttribute('aria-pressed'),'true');
+  assert.equal(await titles(page).first().textContent(),'Last valid title');
+  await en.click();
+  assert.equal(await box.inputValue(),'Last valid title');
+},390));
+
+test('a slow local file read guards the latest edit, not the opening render',{timeout:20_000},()=>onPage(async page=>{
+  await page.evaluate(()=>{
+    const original=File.prototype.text;
+    File.prototype.text=function(){return new Promise(resolve=>{
+      (window as unknown as {finishRead:()=>void}).finishRead=()=>{void original.call(this).then(resolve);};
+    });};
+  });
+  const next=structuredClone(demo);next.tracks[0].text='Imported after delay';
+  await page.getByLabel('Import JSON',{exact:true}).setInputFiles({name:'slow.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(next))});
+  await page.waitForFunction(()=>typeof (window as unknown as {finishRead?:()=>void}).finishRead==='function');
+  const box=page.getByRole('textbox',{name:'Title text'});
+  await box.fill('Edit made while file reads');
+  const dialogHandled=new Promise<void>(resolve=>page.once('dialog',async d=>{
+    assert.match(d.message(),/Import this JSON.*Export your timeline first/);await d.dismiss();resolve();
+  }));
+  await page.evaluate(()=>{(window as unknown as {finishRead:()=>void}).finishRead();});
+  await dialogHandled;
+  assert.equal(await box.inputValue(),'Edit made while file reads');
+  assert.equal(await titles(page).first().textContent(),'Edit made while file reads');
+}));
+
+
+test('an earlier pending import cannot replace a newly selected bundled sample',{timeout:20_000},()=>onPage(async page=>{
+  await page.evaluate(()=>{
+    const original=File.prototype.text;
+    File.prototype.text=function(){return new Promise(resolve=>{
+      const w=window as unknown as {finishRead:()=>void,readDone:boolean};
+      w.readDone=false;
+      w.finishRead=()=>{void original.call(this).then(text=>{resolve(text);setTimeout(()=>{w.readDone=true;},0);});};
+    });};
+  });
+  const next=structuredClone(demo);next.tracks[0].text='Stale import';
+  await page.getByLabel('Import JSON',{exact:true}).setInputFiles({name:'slow.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(next))});
+  await page.waitForFunction(()=>typeof (window as unknown as {finishRead?:()=>void}).finishRead==='function');
+  let dialogs=0;
+  page.on('dialog',async d=>{dialogs++;await d.dismiss();});
+  await page.getByRole('button',{name:'Load CJK sample',exact:true}).click();
+  await page.getByText('CJK sample loaded. Reset demo returns to PolyLight.',{exact:true}).waitFor();
+  await page.evaluate(()=>{(window as unknown as {finishRead:()=>void}).finishRead();});
+  await page.waitForFunction(()=>(window as unknown as {readDone:boolean}).readDone);
+  assert.equal(dialogs,0);
+  assert.equal(await titles(page).count(),3);
+  assert.deepEqual(await page.locator('[data-track="harbour-zh"] [data-unit="animated"]').allTextContents(),['夜色退去','港口甦醒']);
 }));
