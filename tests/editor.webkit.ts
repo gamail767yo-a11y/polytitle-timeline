@@ -61,7 +61,11 @@ test('offline WebKit mixed-script editing preserves authored cuts and native RTL
       assert.ok(arabicData.segments.length>1);
       assert.deepEqual(arabicData.render_units.map((u:{text:string})=>u.text),[arabic]);
 
-      await page.getByRole('button',{name:'Reset demo',exact:true}).click();
+      const reset=page.getByRole('button',{name:'Reset demo',exact:true});
+      page.once('dialog',async dialog=>{assert.match(dialog.message(),/Export your timeline first/);await dialog.dismiss();});
+      await reset.click();await checkArabic();
+      page.once('dialog',dialog=>dialog.accept());
+      await reset.click();
       await page.getByLabel('Import JSON',{exact:true}).setInputFiles(path);
       await page.getByText('Local scene loaded.',{exact:true}).waitFor();
       assert.deepEqual(await parts.allTextContents(),groups);
