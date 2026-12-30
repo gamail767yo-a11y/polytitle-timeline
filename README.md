@@ -137,6 +137,14 @@ npm run browser:install
 npm run test:browser
 ```
 
+For the separate offline WebKit mixed-script smoke check after building, run
+`npx --no-install playwright install webkit` and `npm run test:webkit` (on
+Linux use `--with-deps` when system libraries are missing). The test logs the
+actual WebKit version, edits Japanese and Arabic titles, checks explicit cuts,
+retains one native RTL text run, exports and reimports JSON, and checks a
+390 px viewport without remote requests. The pinned Playwright WebKit runner
+is not a test of desktop Safari, iOS or cross-engine pixel/font parity.
+
 Unit tests run without a browser. [The comparison notes](docs/comparison.md) distinguish the tested whitespace baseline from dedicated animation libraries. The browser tests use the pinned Playwright
 Chromium to check the actual built page; other browsers, operating systems
 and font sets are not covered by that check.
