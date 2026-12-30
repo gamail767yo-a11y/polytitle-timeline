@@ -75,7 +75,7 @@ In the development checkout, an invalid track now reports its one-based position
 ### Manual grouping
 
 When word boundaries are not the grouping you want, choose **Manual group**
-and toggle the separators between displayed graphemes. For example,
+and toggle the separators between displayed graphemes. In the development editor, each separator exposes both adjacent whole graphemes and their logical positions in its accessible name, with explicit labels for spaces, tabs and line breaks; its pressed state indicates an active cut. Native buttons work with Tab, Enter and Space. This does not change segmentation or the stored UTF-16 offsets. For example,
 PolyLight's Japanese track has four hand-picked groups without inserted
 spaces. Editing keeps manual cuts whose two neighboring graphemes align unambiguously across the change. Cuts touching replaced or ambiguous repeated text are removed and explained in the inspector. This is conservative, not automatic linguistic regrouping. A split is a boundary between complete graphemes,
 not an instruction to insert a space into the title. In project data splits are expressed as

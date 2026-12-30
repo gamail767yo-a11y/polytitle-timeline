@@ -25,7 +25,10 @@ test('offline WebKit mixed-script editing preserves authored cuts and native RTL
       await page.getByRole('button',{name:'Select Japanese track'}).click();
       await page.getByRole('textbox',{name:'Title text'}).fill(japanese);
       assert.deepEqual(await parts.allTextContents(),['🚀静かな','光が','夜を','描く']);
-      await page.getByRole('button',{name:'Cut after grapheme 1',exact:true}).click();
+      const cut=page.getByRole('group',{name:'Manual grapheme boundaries',exact:true}).getByRole('button',{name:'Cut after grapheme 1: “🚀”; before grapheme 2: “静”',exact:true});
+      await cut.focus();await page.keyboard.press('Space');
+      assert.equal(await cut.getAttribute('aria-pressed'),'true');
+      assert.ok((await cut.boundingBox())!.width>=24);
       assert.deepEqual(await parts.allTextContents(),groups);
 
       const arabic='ضَوْءٌ · 24';
