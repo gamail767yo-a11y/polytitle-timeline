@@ -122,8 +122,11 @@ function App() {
   }
   function loadCjkSample() {
     const uneditedSample = [defaultScene,handoffScene].some(sample=>JSON.stringify(sample)===JSON.stringify(scene));
-    if ((!uneditedSample || draftText!==track.text) &&
-        !window.confirm('Load the CJK sample and replace the current scene? Export your timeline first to keep edits.')) return;
+    const unappliedDraft = draftText!==track.text;
+    const warning = unappliedDraft
+      ? 'Load the CJK sample and replace the current scene? The current text draft is not applied and is not included in exported JSON. Cancel to fix or copy it first.'
+      : 'Load the CJK sample and replace the current scene? Export your timeline first to keep edits.';
+    if ((!uneditedSample || unappliedDraft) && !window.confirm(warning)) return;
     setScene(handoffScene); setActive(handoffScene.tracks[0].id);
     setDraftText(handoffScene.tracks[0].text); stopAt(activeStart(handoffScene));
     setNotice('CJK sample loaded. Reset demo returns to PolyLight.');

@@ -307,11 +307,11 @@ test('loading CJK sample asks before discarding valid edits or an invalid draft'
   assert.equal(await box.inputValue(),'Keep this authored edit');
   await page.getByRole('button',{name:'Reset demo',exact:true}).click();
   await box.fill('');
-  page.once('dialog',dialog=>dialog.dismiss());
+  page.once('dialog',async dialog=>{assert.match(dialog.message(),/not included in exported JSON/);await dialog.dismiss();});
   await sample.click();
   assert.equal(await box.inputValue(),'');
   assert.equal(await titles(page).count(),4);
-  page.once('dialog',dialog=>dialog.accept());
+  page.once('dialog',async dialog=>{assert.match(dialog.message(),/Cancel to fix or copy it first/);await dialog.accept();});
   await sample.click();
   assert.equal(await titles(page).count(),3);
   assert.equal(await box.inputValue(),'夜の港に光が戻る');
