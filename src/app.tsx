@@ -67,6 +67,37 @@ function App() {
     setActive(row.id);setDraftText(row.text);setNotice('');
   }
 
+  function duplicateTrack() {
+    if(scene.tracks.length>=LIMITS.tracks) return;
+    if(draftText!==track.text) {
+      setNotice('Fix or copy the unapplied text draft before duplicating this track.');
+      return;
+    }
+    const ids=new Set(scene.tracks.map(row=>row.id));
+    let id:string,n=1;
+    do {
+      const suffix=n===1?'-copy':'-copy-'+n;
+      id=track.id.slice(0,32-suffix.length)+suffix;
+      n++;
+    } while(ids.has(id));
+    const index=scene.tracks.findIndex(row=>row.id===track.id);
+    // parseScene copies normalized data, including nested animation and cut arrays.
+    const next=parseScene({...scene,tracks:[...scene.tracks.slice(0,index+1),{...track,id},...scene.tracks.slice(index+1)]});
+    setScene(next);setActive(id);setDraftText(track.text);
+    setNotice('Track duplicated. The original is unchanged.');
+  }
+
+  function removeTrack() {
+    if(scene.tracks.length<=1) return;
+    const warning='Remove the selected track, including its text and timing? Export your timeline first to keep a copy.';
+    if(!window.confirm(warning+(draftText!==track.text?' '+draftWarning:''))) return;
+    const index=scene.tracks.findIndex(row=>row.id===track.id);
+    const next=parseScene({...scene,tracks:scene.tracks.filter(row=>row.id!==track.id)});
+    const selected=next.tracks[Math.min(index,next.tracks.length-1)];
+    setScene(next);setActive(selected.id);setDraftText(selected.text);
+    setNotice('Track removed. The other tracks are unchanged.');
+  }
+
   useEffect(() => {
     if (!playing) return;
     let raf = 0, started: number | null = null;
@@ -195,12 +226,14 @@ function App() {
             {scene.tracks.map((row,i) => {
               const state = sampled.tracks[i];
               const whole = state.display_policy==='native-run';
+              const number=String(i+1).padStart(2,'0');
+              const repeatedLocale=scene.tracks.filter(candidate=>candidate.locale===row.locale).length>1;
               return (
                 <article className={'track ' + shapeFont[row.locale] + (active === row.id ? ' selected':'')}
                   key={row.id} data-track={row.id}>
                   <button className="select-track" type="button" aria-pressed={active===row.id}
-                    aria-label={'Select ' + labels[row.locale] + ' track'} onClick={()=>selectTrack(row)}>
-                    <span>{String(i+1).padStart(2,'0')}</span>{labels[row.locale]}<Arrow/>
+                    aria-label={'Select ' + labels[row.locale] + ' track'+(repeatedLocale?' '+number:'')} onClick={()=>selectTrack(row)}>
+                    <span>{number}</span>{labels[row.locale]}<Arrow/>
                   </button>
                   <div className="motion-title" lang={row.locale} dir={row.direction} aria-label={row.text} role="img" data-testid="track-title">
                     {state.render_units.map((piece) => (
@@ -267,6 +300,11 @@ function App() {
             </label>
           ))}
           </div>
+          <div className="actions" role="group" aria-label="Track variants" aria-describedby="variant-help">
+            <button type="button" className="secondary" disabled={scene.tracks.length>=LIMITS.tracks} onClick={duplicateTrack}>Duplicate selected track</button>
+            <button type="button" className="secondary" disabled={scene.tracks.length<=1} onClick={removeTrack}>Remove selected track</button>
+          </div>
+          <p id="variant-help" className="unit-detail">Compare variants on one clock. Keep 1–8 tracks.</p>
           <div className="actions">
             <button type="button" className="primary" onClick={download}>Export timeline JSON <Arrow/></button>
             <label className="secondary import">Import JSON<input type="file" aria-label="Import JSON" accept=".json,application/json" onChange={(event)=>{void load(event);}}/></label>

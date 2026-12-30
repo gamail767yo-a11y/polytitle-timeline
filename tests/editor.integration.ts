@@ -435,3 +435,87 @@ test('an earlier pending import cannot replace a newly selected bundled sample',
   assert.equal(await titles(page).count(),3);
   assert.deepEqual(await page.locator('[data-track="harbour-zh"] [data-unit="animated"]').allTextContents(),['夜色退去','港口甦醒']);
 }));
+
+
+test('duplicate a Japanese variant on the shared clock without altering the original, round-trip exact tracks',{timeout:30_000},()=>onPage(async page=>{
+  const before=await titles(page).allTextContents();
+  await page.getByRole('button',{name:'Select Japanese track',exact:true}).click();
+  const duplicate=page.getByRole('button',{name:'Duplicate selected track',exact:true});
+  await page.getByRole('button',{name:'Start',exact:true}).click();
+  await duplicate.focus();await page.keyboard.press('Enter');
+  await page.getByText('Track duplicated. The original is unchanged.',{exact:true}).waitFor();
+  assert.equal(await titles(page).count(),5);
+  const stage=page.getByTestId('stage');
+  const original=stage.locator('[data-track="ja-title"]');
+  const copy=stage.locator('[data-track="ja-title-copy"]');
+  assert.deepEqual(await original.locator('[data-unit="animated"]').allTextContents(),await copy.locator('[data-unit="animated"]').allTextContents());
+  const first=page.getByRole('button',{name:'Select Japanese track 03',exact:true});
+  const second=page.getByRole('button',{name:'Select Japanese track 04',exact:true});
+  assert.equal(await first.count(),1);assert.equal(await second.count(),1);
+  assert.equal(await second.getAttribute('aria-pressed'),'true');
+  assert.equal(await page.getByTestId('time').textContent(),'0.00 s');
+  // Adjust one timing value and create a text variant without changing original.
+  await page.getByRole('spinbutton',{name:'Rise distance'}).fill('27');
+  await page.getByRole('textbox',{name:'Title text'}).fill('🚀'+demo.tracks[2].text);
+  assert.equal(await original.getByTestId('track-title').textContent(),before[2]);
+  assert.equal(await copy.getByTestId('track-title').textContent(),'🚀'+before[2]);
+  await page.getByRole('button',{name:'Next frame',exact:true}).click();
+  assert.equal(await page.getByTestId('frame-number').textContent(),'FRAME 2');
+  const [d]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:/export timeline json/i}).click()]);
+  const path=await d.path(),encoded=JSON.parse(await readFile(path,'utf8'));
+  assert.deepEqual(encoded.scene.tracks[2],demo.tracks[2]);
+  assert.equal(encoded.scene.tracks[3].id,'ja-title-copy');
+  assert.equal(encoded.scene.tracks[3].locale,'ja');
+  assert.equal(encoded.scene.tracks[3].direction,demo.tracks[2].direction);
+  assert.equal(encoded.scene.tracks[3].animation.offset_px,27);
+  assert.deepEqual(encoded.scene.tracks[3].group_breaks,[5,7,9]);
+  assert.equal(new Set(encoded.scene.tracks.map((r:{id:string})=>r.id)).size,5);
+  await page.getByLabel('Import JSON',{exact:true}).setInputFiles(path);
+  await page.getByText('Local scene loaded.',{exact:true}).waitFor();
+  assert.equal(await copy.getByTestId('track-title').textContent(),'🚀'+before[2]);
+  assert.equal(await original.getByTestId('track-title').textContent(),before[2]);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
+},390));
+
+test('duplicate is bounded, unapplied drafts stay intact, remove confirms and keeps at least one',{timeout:30_000},()=>onPage(async page=>{
+  const box=page.getByRole('textbox',{name:'Title text'});
+  const duplicate=page.getByRole('button',{name:'Duplicate selected track',exact:true});
+  const remove=page.getByRole('button',{name:'Remove selected track',exact:true});
+  await box.fill('');
+  await duplicate.click();
+  await page.getByText('Fix or copy the unapplied text draft before duplicating this track.',{exact:true}).waitFor();
+  assert.equal(await box.inputValue(),'');assert.equal(await titles(page).count(),4);
+  await box.fill('Title to preserve');
+  for(let i=0;i<4;i++) await duplicate.click();
+  assert.equal(await titles(page).count(),8);assert.ok(await duplicate.isDisabled());
+  const ids=await page.locator('[data-track]').evaluateAll(rows=>rows.map(row=>row.getAttribute('data-track')));
+  assert.equal(new Set(ids).size,8);
+  assert.ok(ids.every(id=>/^[a-z][a-z0-9_-]{0,31}$/.test(id??'')));
+  await box.fill('');
+  page.once('dialog',async d=>{assert.match(d.message(),/not included in exported JSON/);await d.dismiss();});
+  await remove.click();
+  assert.equal(await titles(page).count(),8);assert.equal(await box.inputValue(),'');
+  page.once('dialog',async d=>{assert.match(d.message(),/Remove the selected track/);await d.accept();});
+  await remove.click();
+  assert.equal(await titles(page).count(),7);assert.ok(!(await duplicate.isDisabled()));
+  assert.equal(await titles(page).first().textContent(),'Title to preserve');
+  for(let n=7;n>1;n--){
+    page.once('dialog',d=>d.accept());await remove.click();
+    assert.equal(await titles(page).count(),n-1);
+  }
+  assert.ok(await remove.isDisabled());
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
+},390));
+
+test('same-language imported tracks have unique accessible choices and copy IDs avoid truncation collisions',{timeout:20_000},()=>onPage(async page=>{
+  const same=structuredClone(demo),long='a'.repeat(32),collision=long.slice(0,27)+'-copy';
+  same.tracks=[{...same.tracks[0],id:long},{...same.tracks[0],id:collision,text:'Another title'}];
+  await page.getByLabel('Import JSON',{exact:true}).setInputFiles({name:'same.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(same))});
+  await page.getByText('Local scene loaded.',{exact:true}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'Select English track 01',exact:true}).count(),1);
+  assert.equal(await page.getByRole('button',{name:'Select English track 02',exact:true}).count(),1);
+  await page.getByRole('button',{name:'Duplicate selected track',exact:true}).click();
+  const ids=await page.locator('[data-track]').evaluateAll(rows=>rows.map(row=>row.getAttribute('data-track')));
+  assert.deepEqual(ids,[long,long.slice(0,25)+'-copy-2',collision]);
+  assert.equal(new Set(ids).size,3);
+}));
