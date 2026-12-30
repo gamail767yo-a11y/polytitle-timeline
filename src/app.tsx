@@ -19,6 +19,16 @@ const toSeconds = (ms: number) => (ms / 1000).toFixed(2) + ' s';
 const activeStart = (scene: Scene) => Math.min(scene.duration_ms, Math.max(...scene.tracks.map((t) => t.animation.end_ms)));
 const cutSegmenter = new Intl.Segmenter(undefined, {granularity:'grapheme'});
 
+// Identify the actual adjacent cluster, including otherwise silent whitespace.
+function boundaryGraphemeLabel(grapheme:string):string {
+  if(grapheme===' ') return 'space';
+  if(grapheme==='\t') return 'tab';
+  if(grapheme==='\n'||grapheme==='\r'||grapheme==='\r\n') return 'line break';
+  if(grapheme==='\u00a0') return 'non-breaking space';
+  if(/^\s+$/u.test(grapheme)) return 'whitespace '+Array.from(grapheme,ch=>'U+'+ch.codePointAt(0)!.toString(16).toUpperCase().padStart(4,'0')).join(' ');
+  return '“'+grapheme+'”';
+}
+
 function icon(play: boolean) {
   return play
     ? <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor"><path d="M6 4l10 6-10 6z"/></svg>
@@ -322,11 +332,11 @@ function App() {
               <button type="button" key={mode} aria-pressed={track.mode===mode} onClick={()=>setMode(mode)}>{modeLabels[mode]}</button>
             ))}
           </div>
-          {track.mode==='group'&&<div className="groups" aria-label="Manual grapheme boundaries">
+          {track.mode==='group'&&<div className="groups" role="group" aria-label="Manual grapheme boundaries">
             {letters.map((letter,i)=>(
               <span className="cut-item" key={letter.index}>
                 <span aria-hidden="true">{letter.segment}</span>
-                {i+1<letters.length&&<button type="button" className="cut" aria-label={'Cut after grapheme '+(i+1)}
+                {i+1<letters.length&&<button type="button" className="cut" aria-label={'Cut after grapheme '+(i+1)+': '+boundaryGraphemeLabel(letter.segment)+'; before grapheme '+(i+2)+': '+boundaryGraphemeLabel(letters[i+1].segment)}
                   aria-pressed={track.group_breaks?.includes(letters[i+1].index)??false}
                   onClick={()=>cut(letters[i+1].index)}>│</button>}
               </span>

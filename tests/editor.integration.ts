@@ -111,7 +111,7 @@ test('Japanese boundary UI toggles only one valid interior cut',()=>onPage(async
   await page.getByRole('button',{name:'Select Japanese track'}).click();
   const before=page.locator('[data-track="ja-title"] [data-unit="animated"]');
   assert.equal(await before.count(),4);
-  const cut=page.getByRole('button',{name:'Cut after grapheme 1',exact:true});
+  const cut=page.getByRole('button',{name:'Cut after grapheme 1: “静”; before grapheme 2: “か”',exact:true});
   assert.equal(await cut.getAttribute('aria-pressed'),'false');
   await cut.click();
   assert.equal(await cut.getAttribute('aria-pressed'),'true');
@@ -588,3 +588,47 @@ test('invalid and unapplied composition inputs cannot trim tracks or silently re
   assert.equal(await page.getByTestId('frame-number').textContent(),'FRAME 1200');
   assert.deepEqual(await titles(page).allTextContents(),initial);
 },390));
+
+test('manual boundary accessible names identify complete neighboring graphemes and keyboard export exact cuts',{timeout:30_000},()=>onPage(async page=>{
+  const text='静静e\u0301👩‍💻 \t漢\n字\u00a0\u2003終';
+  const custom={...demo,tracks:demo.tracks.map((t:{id:string})=>t.id==='ja-title'?{...t,text,group_breaks:[],animation:{...demo.tracks[2].animation,stagger_ms:0}}:t)};
+  await page.getByLabel('Import JSON',{exact:true}).setInputFiles({name:'synthetic-boundaries.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(custom))});
+  await page.getByText('Local scene loaded.',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Select Japanese track',exact:true}).click();
+  const group=page.getByRole('group',{name:'Manual grapheme boundaries',exact:true});
+  const names=[
+    'Cut after grapheme 1: “静”; before grapheme 2: “静”',
+    'Cut after grapheme 2: “静”; before grapheme 3: “e\u0301”',
+    'Cut after grapheme 3: “e\u0301”; before grapheme 4: “👩‍💻”',
+    'Cut after grapheme 4: “👩‍💻”; before grapheme 5: space',
+    'Cut after grapheme 5: space; before grapheme 6: tab',
+    'Cut after grapheme 6: tab; before grapheme 7: “漢”',
+    'Cut after grapheme 7: “漢”; before grapheme 8: line break',
+    'Cut after grapheme 8: line break; before grapheme 9: “字”',
+    'Cut after grapheme 9: “字”; before grapheme 10: non-breaking space',
+    'Cut after grapheme 10: non-breaking space; before grapheme 11: whitespace U+2003',
+    'Cut after grapheme 11: whitespace U+2003; before grapheme 12: “終”',
+  ];
+  assert.equal(await group.getByRole('button').count(),names.length);
+  const session=await page.context().newCDPSession(page);
+  const ax=await session.send('Accessibility.getFullAXTree');
+  const observed=ax.nodes.filter(n=>n.role?.value==='button'&&String(n.name?.value).startsWith('Cut after grapheme')).map(n=>n.name?.value);
+  assert.deepEqual(observed,names);await session.detach();
+  for(const [index,key] of [[1,'Enter'],[2,'Space'],[4,'Enter'],[7,'Space'],[9,'Enter'],[10,'Space']] as const){
+    const cut=group.getByRole('button',{name:names[index],exact:true});
+    assert.equal(await cut.getAttribute('aria-pressed'),'false');
+    await cut.focus();await page.keyboard.press(key);
+    assert.equal(await cut.getAttribute('aria-pressed'),'true');
+  }
+  const [d]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:/export timeline json/i}).click()]);
+  const path=await d.path();const exported=JSON.parse(await readFile(path,'utf8'));
+  assert.equal(exported.scene.tracks[2].text,text);
+  assert.deepEqual(exported.scene.tracks[2].group_breaks,[2,4,10,13,15,16]);
+  await page.getByLabel('Import JSON',{exact:true}).setInputFiles(path);
+  await page.getByText('Local scene loaded.',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Select Japanese track',exact:true}).click();
+  for(const i of [1,2,4,7,9,10]) assert.equal(await group.getByRole('button',{name:names[i],exact:true}).getAttribute('aria-pressed'),'true');
+  const boxes=await group.getByRole('button').evaluateAll(nodes=>nodes.map(n=>{const b=n.getBoundingClientRect();return [b.width,b.height]}));
+  assert.ok(boxes.every(([w,h])=>w>=24&&h>=24));
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
+},320));
