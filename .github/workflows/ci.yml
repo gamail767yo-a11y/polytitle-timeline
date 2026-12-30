@@ -27,3 +27,6 @@ jobs:
       - name: Install Chromium and Linux dependencies
         run: npm run browser:install -- --with-deps
       - run: npm run test:browser
+      - name: Install pinned WebKit smoke browser
+        run: npx --no-install playwright install --with-deps webkit
+      - run: npm run test:webkit

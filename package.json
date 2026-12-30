@@ -15,6 +15,7 @@
     "build": "tsc -p tsconfig.json && node scripts/build-editor.mjs",
     "test": "npm run build && node --test dist/tests/*.test.js",
     "test:browser": "node --test dist/tests/*.integration.js",
+    "test:webkit": "node --test dist/tests/editor.webkit.js",
     "browser:install": "playwright install --only-shell chromium",
     "demo": "node dist/src/cli.js validate examples/polylight.json",
     "prepack": "npm run build"
