@@ -49,7 +49,7 @@ h1 em { color:#397156; font-weight:400; }
 .motion-title[dir="rtl"] { font-family:"Noto Naskh Arabic","Geeza Pro","Tahoma","Arial",serif; letter-spacing:normal; }
 .native-run,.animated-unit { display:inline-block; transform-origin:center bottom; max-width:100%; }
 .static-unit { white-space:inherit; }.track-note { margin-top:auto; align-self:flex-end; font-size:.58rem; color:#4f665a; }
-.player { margin-top:12px; }.player-row { display:flex; align-items:center; gap:7px; }.player-row .readout { margin-right:auto; font-variant-numeric:tabular-nums; font-size:.89rem; }.readout span{color:var(--body);}
+.player { margin-top:12px; }.player-row { display:flex; flex-wrap:wrap; align-items:center; gap:7px; }.player-row .readout { margin-right:auto; font-variant-numeric:tabular-nums; font-size:.89rem; }.readout span{color:var(--body);}
 .round { display:grid; place-items:center; border:0; width:36px; height:36px; border-radius:50%; background:var(--leaf); color:#fff; }.round svg { width:18px;height:18px; }
 .plain,.secondary { border:1px solid var(--line); border-radius:6px; background:#f6f9f3; padding:4px 8px; font-size:.76rem; }
 .scrubber { display:block; width:100%; margin:11px 0 4px; accent-color:var(--leaf); cursor:ew-resize; }.timeline-ends { display:flex; justify-content:space-between;color:var(--body);font-size:.59rem; }

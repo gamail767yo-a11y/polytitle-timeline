@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { chromium, type Browser, type Page } from 'playwright';
 import { fileURLToPath } from 'node:url';
 import { readFile } from 'node:fs/promises';
+import { durationInFrames, sampleCompositionFrame } from '../src/export.js';
 
 const pageURL = new URL('../index.html',import.meta.url).href;
 const sceneURL = new URL('../../examples/polylight.json',import.meta.url);
@@ -51,6 +52,52 @@ test('all tracks use the same time and Start/End update animation and readout',(
   assert.equal(await page.getByTestId('time').textContent(),'4.20 s');
   assert.ok((await animated.evaluateAll((parts)=>parts.map((part)=>getComputedStyle(part).opacity))).every((v)=>v==='1'));
 }));
+test('frame controls use one exact composition clock, keyboard, bounds and pause on mobile',()=>onPage(async(page)=>{
+  const start=page.getByRole('button',{name:'Start',exact:true});
+  const end=page.getByRole('button',{name:'End',exact:true});
+  const prev=page.getByRole('button',{name:'Previous frame',exact:true});
+  const next=page.getByRole('button',{name:'Next frame',exact:true});
+  const label=page.getByTestId('frame-number');
+  await start.click();
+  assert.equal(await label.textContent(),'FRAME 1');
+  assert.ok(await prev.isDisabled());
+  await start.focus();
+  await page.keyboard.press('Tab');
+  assert.equal(await next.evaluate(el=>el===document.activeElement),true);
+  await page.keyboard.press('Enter');
+  assert.equal(await label.textContent(),'FRAME 2');
+  await page.keyboard.press('Shift+Tab');
+  assert.equal(await prev.evaluate(el=>el===document.activeElement),true);
+  await page.keyboard.press('Space');
+  assert.equal(await label.textContent(),'FRAME 1');
+  for(let index=1;index<=12;index++) {
+    await next.click();
+    assert.equal(await label.textContent(),'FRAME '+(index+1));
+  }
+  const expected=sampleCompositionFrame(demo,12);
+  for(const track of expected.tracks) {
+    const actual=await page.locator('[data-track="'+track.id+'"] [data-unit="animated"], [data-track="'+track.id+'"] [data-native-run]').evaluateAll(parts=>parts.map(part=>{
+      const style=getComputedStyle(part);
+      return [Number(style.opacity), new DOMMatrix(style.transform).m42];
+    }));
+    const wanted=track.render_units.filter(unit=>unit.animate).map(unit=>[unit.opacity,unit.translate_y_px]);
+    assert.equal(actual.length,wanted.length);
+    actual.forEach((row,i)=>row.forEach((v,j)=>assert.ok(Math.abs(v-wanted[i][j])<0.001)));
+  }
+  await page.getByRole('button',{name:'Play',exact:true}).click();
+  await next.click();
+  assert.ok(await page.getByRole('button',{name:'Play',exact:true}).isVisible());
+  const paused=await label.textContent();
+  await page.waitForTimeout(120);
+  assert.equal(await label.textContent(),paused);
+  await end.click();
+  assert.equal(await label.textContent(),'FRAME '+durationInFrames(demo));
+  assert.ok(await next.isDisabled());
+  await prev.click();
+  assert.equal(await label.textContent(),'FRAME '+(durationInFrames(demo)-1));
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
+},390));
+
 test('word-to-grapheme mode changes animated units without changing any text',()=>onPage(async(page)=>{
   const en=page.locator('[data-track="en-title"]');
   const previous=await en.locator('[data-unit="animated"]').count();
