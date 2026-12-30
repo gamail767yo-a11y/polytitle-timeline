@@ -64,6 +64,10 @@ In the development build, **Duplicate selected track** makes an adjacent, indepe
 
 In the current live/offline editor and development checkout, **Previous frame** and **Next frame** pause playback and sample the adjacent integer composition frame on all tracks. The stage numbers frames from 1; exported frame indexes start at 0. Buttons clamp at the first and last frames and work with Tab, Enter, or Space without global shortcuts in the title field. The Start/End controls still show the two elapsed-time endpoints; End can be later than the final sampled frame. The published v0.3.0 package predates these controls.
 
+### Composition timing (development)
+
+In the development editor, **Composition timing** sets the whole composition frame rate (integer 1–60 fps) and duration (integer 1–20,000 ms). Enter either value and choose **Apply composition timing** to validate both together. A frame rate change recalculates sampled frame indexes and the exported frame count, not the elapsed millisecond timing of any track. Changing duration never trims or retimes tracks: a duration shorter than any track finish is rejected. Applying valid changed settings pauses playback at the current elapsed time, clamped only if the new duration is shorter. All validated tracks and any unapplied title text draft stay intact. Unapplied composition inputs are not exported, and replacing the scene asks before discarding them. The published v0.3.0 archive predates these controls.
+
 ### Troubleshooting an invalid import
 
 In the development checkout, an invalid track now reports its one-based position and the fixed validation cause. For example, if the second track in an otherwise valid scene contains `"locale": "zz"`, the editor and CLI report `Track 2: Unsupported locale.` The existing scene and selection stay intact in the editor. Correct that field before reimporting or rerunning `validate`. These diagnostics do not echo title text, filenames or arbitrary input values; the supported schema is unchanged. Published v0.3.0 predates these diagnostics.

@@ -42,6 +42,11 @@ test('offline WebKit mixed-script editing preserves authored cuts and native RTL
       await page.getByRole('button',{name:'Grapheme',exact:true}).click();
       await page.getByRole('textbox',{name:'Title text'}).fill(arabic);
       await checkArabic();
+      await page.getByRole('spinbutton',{name:'Composition frame rate',exact:true}).fill('30');
+      await page.getByRole('spinbutton',{name:'Composition duration',exact:true}).fill('6000');
+      await page.getByRole('button',{name:'Apply composition timing',exact:true}).click();
+      assert.equal(await page.getByTestId('timeline').getAttribute('max'),'6000');
+      await checkArabic();
 
       const [download]=await Promise.all([
         page.waitForEvent('download'),
@@ -51,6 +56,8 @@ test('offline WebKit mixed-script editing preserves authored cuts and native RTL
       const path=await download.path();
       const exported=JSON.parse(await readFile(path,'utf8'));
       assert.equal(exported.format,'typemotion-lab.timeline');
+      assert.equal(exported.scene.fps,30);assert.equal(exported.scene.duration_ms,6000);
+      assert.equal(exported.duration_in_frames,180);
       assert.equal(exported.scene.tracks[2].text,japanese);
       assert.deepEqual(exported.scene.tracks[2].group_breaks,[2,5,7,9]);
       assert.deepEqual(exported.tracks[2].render_units.map((u:{text:string})=>u.text),groups);
@@ -68,6 +75,8 @@ test('offline WebKit mixed-script editing preserves authored cuts and native RTL
       await reset.click();
       await page.getByLabel('Import JSON',{exact:true}).setInputFiles(path);
       await page.getByText('Local scene loaded.',{exact:true}).waitFor();
+      assert.equal(await page.getByRole('spinbutton',{name:'Composition frame rate',exact:true}).inputValue(),'30');
+      assert.equal(await page.getByRole('spinbutton',{name:'Composition duration',exact:true}).inputValue(),'6000');
       assert.deepEqual(await parts.allTextContents(),groups);
       await checkArabic();
       // A round-tripped edited scene must confirm before a bundled sample replaces it.

@@ -36,29 +36,62 @@ function App() {
   const [ms, setMs] = useState(activeStart(defaultScene));
   const [playing, setPlaying] = useState(false);
   const [notice, setNotice] = useState('');
+  const [compositionDraft, setCompositionDraft] = useState({fps:String(defaultScene.fps),duration:String(defaultScene.duration_ms)});
+  const [compositionNotice, setCompositionNotice] = useState('');
   const track = scene.tracks.find((t) => t.id === active) ?? scene.tracks[0];
   const sampled = sampleSceneFrame(scene,ms);
   const current = sampled.tracks.find((t) => t.id === track.id)!;
   // File reads are asynchronous: guard the committed workspace at completion,
   // not the possibly stale render that started the read.
-  const workspace = useRef({scene,track,draftText});
+  const workspace = useRef({scene,track,draftText,compositionDraft});
   const importGeneration = useRef(0);
-  useLayoutEffect(()=>{workspace.current={scene,track,draftText};},[scene,track,draftText]);
+  useLayoutEffect(()=>{workspace.current={scene,track,draftText,compositionDraft};},[scene,track,draftText,compositionDraft]);
   const draftWarning='The current text draft is not applied and is not included in exported JSON. Cancel to fix or copy it first.';
+
+  const compositionWarning='The unapplied composition settings are not included in exported JSON. Cancel to apply or copy them first.';
+  const compositionPending = (value:Scene,draft:{fps:string,duration:string}) =>
+    draft.fps!==String(value.fps)||draft.duration!==String(value.duration_ms);
 
   function confirmReplacement(action:string,next:Scene) {
     const snapshot=workspace.current;
     const currentKey=JSON.stringify(snapshot.scene);
     const unappliedDraft=snapshot.draftText!==snapshot.track.text;
     const pristineSample=[defaultScene,handoffScene].some(sample=>JSON.stringify(sample)===currentKey);
-    if (!unappliedDraft && (pristineSample || currentKey===JSON.stringify(next))) return true;
-    return window.confirm(action+' '+(unappliedDraft?draftWarning:'Export your timeline first to keep edits.'));
+    const unappliedComposition=compositionPending(snapshot.scene,snapshot.compositionDraft);
+    if (!unappliedDraft && !unappliedComposition && (pristineSample || currentKey===JSON.stringify(next))) return true;
+    const warnings=[unappliedDraft?draftWarning:'',unappliedComposition?compositionWarning:''].filter(Boolean);
+    return window.confirm(action+' '+(warnings.length?warnings.join(' '):'Export your timeline first to keep edits.'));
   }
 
   function replaceScene(next:Scene,note:string) {
     importGeneration.current++;
     setScene(next);setActive(next.tracks[0].id);setDraftText(next.tracks[0].text);
+    setCompositionDraft({fps:String(next.fps),duration:String(next.duration_ms)});setCompositionNotice('');
     stopAt(activeStart(next));setNotice(note);
+  }
+
+  function applyCompositionTiming() {
+    const fps=Number(compositionDraft.fps),duration_ms=Number(compositionDraft.duration);
+    if(!Number.isInteger(fps)||fps<1||fps>LIMITS.fps||!Number.isInteger(duration_ms)||duration_ms<1||duration_ms>LIMITS.durationMs) {
+      setCompositionNotice('Enter whole-number FPS (1–60) and duration (1–20000 ms). Nothing applied.');
+      return;
+    }
+    const latestFinish=Math.max(...scene.tracks.map(row=>row.animation.end_ms));
+    if(duration_ms<latestFinish) {
+      setCompositionNotice('Duration must be at least '+latestFinish+' ms to retain every track finish. Nothing applied.');
+      return;
+    }
+    try {
+      const next=parseScene({...scene,fps,duration_ms});
+      if(next.fps!==scene.fps||next.duration_ms!==scene.duration_ms) {
+        setScene(next);
+        stopAt(Math.min(ms,next.duration_ms));
+      }
+      setCompositionDraft({fps:String(next.fps),duration:String(next.duration_ms)});
+      setCompositionNotice('Composition timing applied. Track timing and text unchanged.');
+    } catch(error) {
+      setCompositionNotice((error instanceof SceneError?error.message:'Invalid composition settings.')+' Nothing applied.');
+    }
   }
 
   function selectTrack(row:Track) {
@@ -161,7 +194,10 @@ function App() {
     anchor.href = url; anchor.download = 'polytitle-timeline.json';
     anchor.click();
     window.setTimeout(()=>URL.revokeObjectURL(url), 1_000);
-    setNotice(draftText!==track.text ? 'Timeline JSON exported from the last valid scene. The current text draft is not included.' : 'Timeline JSON exported.');
+    const pendingText=draftText!==track.text;
+    const pendingComposition=compositionPending(scene,compositionDraft);
+    const pending=[pendingText?'The current text draft is not included.':'',pendingComposition?'Unapplied composition settings are not included.':''].filter(Boolean);
+    setNotice(pending.length?'Timeline JSON exported from the last valid scene. '+pending.join(' '):'Timeline JSON exported.');
   }
   async function load(event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget;
@@ -263,6 +299,16 @@ function App() {
               value={Math.round(ms)} onChange={(event)=>stopAt(Number(event.currentTarget.value))}/>
             <div className="timeline-ends"><span>00:00</span><span data-testid="frame-number">FRAME {activeFrame+1}</span><span>{toSeconds(scene.duration_ms)}</span></div>
           </div>
+          <form className="timing" aria-labelledby="composition-timing" noValidate onSubmit={(event)=>{event.preventDefault();applyCompositionTiming();}}>
+            <h3 className="field-label" id="composition-timing">Composition timing</h3>
+            <p id="composition-help" className="unit-detail">FPS changes frame sampling, not elapsed track timing. Apply both settings together; shortening cannot cut off a track.</p>
+            <label className="timing-row"><span>Frame rate</span><span className="timing-value"><input aria-label="Composition frame rate" aria-describedby="composition-help" type="number" min={1} max={LIMITS.fps} step={1} value={compositionDraft.fps}
+              onChange={(event)=>{setCompositionDraft({...compositionDraft,fps:event.currentTarget.value});setCompositionNotice('');}}/>fps</span></label>
+            <label className="timing-row"><span>Duration</span><span className="timing-value"><input aria-label="Composition duration" aria-describedby="composition-help" type="number" min={1} max={LIMITS.durationMs} step={1} value={compositionDraft.duration}
+              onChange={(event)=>{setCompositionDraft({...compositionDraft,duration:event.currentTarget.value});setCompositionNotice('');}}/>ms</span></label>
+            <button type="submit" className="secondary">Apply composition timing</button>
+            <output className="unit-detail" aria-live="polite">{compositionNotice}</output>
+          </form>
         </section>
 
         <aside className="control panel" aria-labelledby="controls">
