@@ -66,6 +66,15 @@ test('offline WebKit mixed-script editing preserves authored cuts and native RTL
       await page.getByText('Local scene loaded.',{exact:true}).waitFor();
       assert.deepEqual(await parts.allTextContents(),groups);
       await checkArabic();
+      // A round-tripped edited scene must confirm before a bundled sample replaces it.
+      page.once('dialog',dialog=>dialog.dismiss());
+      await page.getByRole('button',{name:'Load CJK sample',exact:true}).click();
+      await checkArabic();
+      page.once('dialog',dialog=>dialog.accept());
+      await page.getByRole('button',{name:'Load CJK sample',exact:true}).click();
+      assert.deepEqual(await page.locator('[data-track="harbour-zh"] [data-unit="animated"]').allTextContents(),
+        ['夜色退去','港口甦醒']);
+      assert.equal(await page.locator('[data-track="harbour-ar"] [data-native-run]').count(),1);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
       assert.deepEqual(remote,[]);
       assert.deepEqual(errors,[]);

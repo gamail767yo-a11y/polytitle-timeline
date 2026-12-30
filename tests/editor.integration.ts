@@ -271,3 +271,48 @@ test('invalid second-track import reports its index and preserves edited workspa
     assert.ok(!(await page.locator('.notice').textContent())?.includes('PRIVATE_TITLE_CANARY'));
   }
 }));
+
+test('offline CJK sample is immediately available, exact, and round-trips without remote fetch',()=>onPage(async page=>{
+  const expected=JSON.parse(await readFile(new URL('../../examples/handoff/scene.json',import.meta.url),'utf8'));
+  const remote:string[]=[];
+  page.on('request',req=>{if(/^https?:/u.test(req.url()))remote.push(req.url());});
+  await page.getByRole('button',{name:'Load CJK sample',exact:true}).click();
+  await page.getByText('CJK sample loaded. Reset demo returns to PolyLight.',{exact:true}).waitFor();
+  assert.equal(await titles(page).count(),3);
+  assert.deepEqual(await page.locator('[data-track="harbour-ja"] [data-unit="animated"]').allTextContents(),['夜の','港に','光が戻る']);
+  assert.deepEqual(await page.locator('[data-track="harbour-zh"] [data-unit="animated"]').allTextContents(),['夜色退去','港口甦醒']);
+  const ar=page.locator('[data-track="harbour-ar"] [data-testid="track-title"]');
+  assert.equal(await ar.getAttribute('dir'),'rtl');
+  assert.equal(await ar.locator('[data-native-run]').count(),1);
+  assert.equal(await ar.textContent(),expected.tracks[2].text);
+  const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:/export timeline json/i}).click()]);
+  const path=await download.path();
+  assert.deepEqual(JSON.parse(await readFile(path,'utf8')).scene,expected);
+  await page.getByRole('button',{name:'Reset demo',exact:true}).click();
+  assert.equal(await titles(page).count(),4);
+  await page.getByLabel('Import JSON',{exact:true}).setInputFiles(path);
+  await page.getByText('Local scene loaded.',{exact:true}).waitFor();
+  assert.deepEqual(await titles(page).allTextContents(),expected.tracks.map((t:{text:string})=>t.text));
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
+  assert.deepEqual(remote,[]);
+},390));
+
+test('loading CJK sample asks before discarding valid edits or an invalid draft',()=>onPage(async page=>{
+  const box=page.getByRole('textbox',{name:'Title text'});
+  const sample=page.getByRole('button',{name:'Load CJK sample',exact:true});
+  await box.fill('Keep this authored edit');
+  page.once('dialog',async dialog=>{assert.match(dialog.message(),/Export your timeline first/);await dialog.dismiss();});
+  await sample.click();
+  assert.equal(await titles(page).first().textContent(),'Keep this authored edit');
+  assert.equal(await box.inputValue(),'Keep this authored edit');
+  await page.getByRole('button',{name:'Reset demo',exact:true}).click();
+  await box.fill('');
+  page.once('dialog',async dialog=>{assert.match(dialog.message(),/not included in exported JSON/);await dialog.dismiss();});
+  await sample.click();
+  assert.equal(await box.inputValue(),'');
+  assert.equal(await titles(page).count(),4);
+  page.once('dialog',async dialog=>{assert.match(dialog.message(),/Cancel to fix or copy it first/);await dialog.accept();});
+  await sample.click();
+  assert.equal(await titles(page).count(),3);
+  assert.equal(await box.inputValue(),'夜の港に光が戻る');
+}));
